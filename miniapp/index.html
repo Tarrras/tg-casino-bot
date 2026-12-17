@@ -5,6 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Блекджек</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script>
+  // One Mini App for all tables: poker links (startapp=p…) open the poker page.
+  // Only on the first load, so "← Меню" on the poker page can come back here.
+  window.__toPoker = String(window.Telegram?.WebApp?.initDataUnsafe?.start_param ?? "").startsWith("p")
+    && !sessionStorage.getItem("pokerRedirected");
+  if (window.__toPoker) {
+    sessionStorage.setItem("pokerRedirected", "1");
+    location.replace("poker.html" + location.search + location.hash);
+  }
+</script>
 <style>
   :root {
     --felt: #0d5a3a;
@@ -462,7 +472,9 @@ $panel.addEventListener("click", (e) => {
 });
 
 // ---- start ----
-if (!tg || !tg.initData) {
+if (window.__toPoker) {
+  // leaving for poker.html
+} else if (!tg || !tg.initData) {
   notice("🃏", "Цей стіл працює всередині Telegram.<br>Напиши <b>/bj</b> у групі з ботом і натисни <b style='white-space:nowrap'>«🎴 Відкрити стіл»</b>.");
 } else {
   tg.ready();

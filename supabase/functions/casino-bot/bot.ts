@@ -9,6 +9,7 @@ import * as rl from "./roulette.ts";
 import { InlineKeyboard } from "grammy";
 import { sql as sql_ } from "./db.ts";
 import { appLink } from "./tablelink.ts";
+import { postPokerTable } from "./pokerapp.ts";
 
 const fmt = (n: string | number) => Number(n).toLocaleString("uk-UA");
 const uah = (n: string | number) => `${fmt(n)} ₴`;
@@ -82,6 +83,7 @@ const HELP =
   `/deposit — отримати ${fmt(config.depositAmount)} ₴ (один раз)\n` +
   `/slots 1000 — крутнути слоти зі ставкою 1000\n` +
   `/bj — відкрити стіл блекджеку для всієї групи\n` +
+  `/poker — покерний стіл (техаський холдем, у Mini App)\n` +
   `/roulette — рулетка на всю групу (раунд ${rl.ROUND_SEC} с)\n` +
   `/duel 5000 — дуель на кубиках (відповіддю на повідомлення суперника або відкритий виклик)\n` +
   `бонус — щоденно ${fmt(config.dailyBonus)} ₴ + ${config.dailyFreeSpins} фріспінів\n` +
@@ -251,6 +253,12 @@ export function createBot() {
     }
     await ctx.answerCallbackQuery(r.alert ? { text: r.alert } : undefined);
     if (r.table) await sync.changed(r.table);
+  });
+
+  // ---------- poker (played in the Mini App, the chat only shows the table) ----------
+  bot.command("poker", async (ctx) => {
+    if (ctx.chat.type === "private") return ctx.reply("Покер грається в групі: додай мене в групу й напиши там /poker 🙂");
+    await postPokerTable(bot, ctx.chat.id, ctx.message?.message_id);
   });
 
   // ---------- roulette ----------

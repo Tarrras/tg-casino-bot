@@ -2,17 +2,20 @@ import { webhookCallback } from "grammy";
 import { createBot } from "./bot.ts";
 import { webhookSecret } from "./config.ts";
 import { miniApp } from "./miniapp.ts";
+import { pokerApp } from "./pokerapp.ts";
 
 const bot = createBot();
 const handleUpdate = webhookCallback(bot, "std/http", { secretToken: await webhookSecret() });
 
 const app = miniApp(bot);
+const poker = pokerApp(bot);
 
 Deno.serve(async (req) => {
-  // Mini App API: .../functions/v1/casino-bot/app
-  if (new URL(req.url).pathname.endsWith("/app")) {
+  // Mini App APIs: .../functions/v1/casino-bot/app (blackjack) and .../casino-bot/poker
+  const path = new URL(req.url).pathname;
+  if (path.endsWith("/app") || path.endsWith("/poker")) {
     try {
-      return await app(req);
+      return await (path.endsWith("/poker") ? poker(req) : app(req));
     } catch (err) {
       console.error("mini app failed:", err instanceof Error ? err.message : String(err));
       return new Response(JSON.stringify({ ok: false, alert: "Помилка сервера, спробуй ще раз" }), {
