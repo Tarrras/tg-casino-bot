@@ -4,11 +4,12 @@ import { sql } from "./db.ts";
 import * as bj from "./blackjack.ts";
 import { handValue } from "./cards.ts";
 import { upsertPlayer } from "./players.ts";
-import { parseTableParam } from "./tablelink.ts";
+import { groupFromParam } from "./tablelink.ts";
+import { rouletteApi, slotsApi, walletAction, type Who } from "./appgames.ts";
 import { tableSync } from "./bot.ts";
 
-// HTTP API for the blackjack table Mini App. One endpoint: POST .../casino-bot/app
-// Body: { initData, action?, bet? }. Who the player is comes only from Telegram's signed initData;
+// HTTP API for the Mini App games. One endpoint: POST .../casino-bot/app
+// Body: { initData, game?, action?, bet?, kind?, amount? }; game is bj (default), sl, rl or wallet. Who the player is comes only from Telegram's signed initData;
 // which group comes from the signed startapp link. Every move goes through the same game code
 // as the chat buttons, so the rules, the shoe and the balances are the same.
 
@@ -83,9 +84,14 @@ export async function isGroupMember(bot: Bot, chatId: number, userId: number): P
   }
 }
 
-async function balanceOf(userId: number): Promise<number | null> {
-  const [row] = await sql<{ balance: string }[]>`select balance from casino.players where telegram_id = ${userId}`;
-  return row ? Number(row.balance) : null;
+async function profileOf(userId: number) {
+  const [row] = await sql<{ balance: string; free_spins: number; deposited_at: Date | null }[]>`
+    select balance, free_spins, deposited_at from casino.players where telegram_id = ${userId}`;
+  return {
+    balance: row ? Number(row.balance) : null,
+    freeSpins: row?.free_spins ?? 0,
+    canDeposit: !row || row.deposited_at === null,
+  };
 }
 
 type Action = "state" | "join" | "leave" | "deal" | "hit" | "stand" | "double" | "new";
@@ -93,6 +99,8 @@ const ACTIONS: Action[] = ["state", "join", "leave", "deal", "hit", "stand", "do
 
 export function miniApp(bot: Bot) {
   const sync = tableSync(bot);
+  const slots = slotsApi(bot);
+  const roulette = rouletteApi(bot);
 
   /** Opens a new table in the group from the Mini App and posts it to the chat as well. */
   async function newTable(chatId: number, me: bj.Actor, bet?: number): Promise<string | undefined> {
@@ -112,13 +120,38 @@ export function miniApp(bot: Bot) {
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
     if (req.method !== "POST") return json({ ok: false, error: "POST only" }, 405);
 
-    let body: { initData?: string; action?: string; bet?: number };
+    let body: { initData?: string; game?: string; action?: string; bet?: number; kind?: unknown; amount?: unknown };
     try { body = await req.json(); } catch { return json({ ok: false, error: "bad json" }, 400); }
 
     const auth = await verifyInitData(body.initData ?? "");
-    if (!auth) return json({ ok: false, error: "auth", alert: "Відкрий стіл кнопкою з групи ще раз" }, 401);
-    const chatId = await parseTableParam(auth.startParam);
-    if (chatId === null) return json({ ok: false, error: "no_table", alert: "Відкрий стіл кнопкою під грою в групі" }, 400);
+    if (!auth) return json({ ok: false, error: "auth", alert: "Відкрий Mini App з групи ще раз" }, 401);
+    // Slots and the wallet work anywhere; table games need the group from a link posted in it.
+    const group = await groupFromParam(auth.startParam);
+    const game = body.game ?? "bj";
+    const meOf = async () => ({ id: auth.user.id, name: auth.user.first_name, ...(await profileOf(auth.user.id)) });
+    const common = {
+      group: group !== null,
+      topics: group === null ? null : { bj: `casino-bj-${group}`, rl: `casino-rl-${group}` },
+    };
+
+    if (game !== "bj") {
+      let member: boolean | undefined;
+      const who: Who = {
+        user: auth.user, chatId: group,
+        member: async () => (member ??= group !== null && await isGroupMember(bot, group, auth.user.id)),
+      };
+      const action = String(body.action ?? "state");
+      const out = game === "sl" ? await slots(who, action, body.bet)
+        : game === "rl" ? await roulette(who, action, body)
+        : game === "wallet" ? await walletAction(who, action)
+        : { status: 400, error: "bad game" };
+      const { status, ...rest } = out;
+      const ok = !status || status < 300;
+      return json({ ok, ...rest, me: await meOf(), ...common, now: Date.now() }, status ?? 200);
+    }
+
+    const chatId = group;
+    if (chatId === null) return json({ ok: false, error: "no_table", alert: "Блекджек грається в групі: відкрий стіл кнопкою під грою" }, 400);
 
     const action = (body.action ?? "state") as Action;
     if (!ACTIONS.includes(action)) return json({ ok: false, error: "bad action" }, 400);
@@ -158,7 +191,8 @@ export function miniApp(bot: Bot) {
     return json({
       ok: true,
       alert,
-      me: { id: me.id, name: me.name, balance: await balanceOf(me.id) },
+      me: await meOf(),
+      ...common,
       topic: `casino-bj-${chatId}`,
       table: table ? safeTable(table) : null,
       betOptions: bj.BET_OPTIONS,

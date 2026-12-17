@@ -2,7 +2,7 @@ import { Bot, Context, GrammyError } from "grammy";
 import { config } from "./config.ts";
 import { upsertPlayer, deposit, claimBonus, useFreeSpin, groupLeaderboard } from "./players.ts";
 import { credit, debit, recordRound } from "./wallet.ts";
-import { decodeSlot, slotMultiplier } from "./slots.ts";
+import { decodeSlot, slotMultiplier, SLOT_DEFAULT, SLOT_MAX, SLOT_MIN } from "./slots.ts";
 import * as bj from "./blackjack.ts";
 import * as duel from "./duel.ts";
 import * as rl from "./roulette.ts";
@@ -18,12 +18,11 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 // Supabase keeps the function alive for promises passed here after the response is sent.
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
-function background(p: Promise<unknown>) {
+export function background(p: Promise<unknown>) {
   const safe = p.catch((e) => console.error("background task failed:", e));
   if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(safe);
 }
 
-const SLOT_MIN = 10, SLOT_MAX = 100_000, SLOT_DEFAULT = 100;
 
 function nameOf(ctx: Context) {
   return esc(ctx.from?.first_name ?? "Гравець");
@@ -78,6 +77,79 @@ export function tableSync(bot: Bot) {
   return { view, redraw, changed };
 }
 
+export type RouletteSync = ReturnType<typeof rouletteSync>;
+
+/**
+ * Runs group roulette rounds the same way whether a bet came from the chat or the Mini App:
+ * the group message, its 30 s timer and the one spin that pays out.
+ */
+export function rouletteSync(bot: Bot) {
+  const link = (chatId: number) => (config.miniApp.enabled ? appLink(chatId, "rl") : Promise.resolve(undefined));
+
+  /** Spins once: only the caller that locks the round does the animation and payout. */
+  async function spin(id: number, force = false) {
+    const r = await rl.startSpin(id, force);
+    if (!r) return;
+    const n = rl.spinNumber();
+    if (r.message_id) {
+      for (const frame of rl.spinFrames(n)) {
+        await ignoreNotModified(bot.api.editMessageText(r.chat_id, r.message_id, frame, { parse_mode: "HTML" })).catch(() => {});
+        await sleep(900);
+      }
+    }
+    const done = await rl.settle(r, n);
+    const view = rl.renderDone(done, await link(r.chat_id));
+    if (r.message_id) {
+      await bot.api.editMessageText(r.chat_id, r.message_id, view.text, { parse_mode: "HTML", reply_markup: view.keyboard });
+    } else {
+      await bot.api.sendMessage(r.chat_id, view.text, { parse_mode: "HTML", reply_markup: view.keyboard });
+    }
+  }
+
+  /** Spins the round when its betting time is over. */
+  function schedule(round: rl.Round) {
+    const wait = Math.max(0, round.closes_at.getTime() - Date.now()) + 300;
+    background((async () => {
+      await sleep(wait);
+      await spin(round.id);
+    })());
+  }
+
+  /** Opens a round in the group (or returns the one already running) and posts it to the chat. */
+  async function open(chatId: number, userId: number, replyTo?: number): Promise<rl.OpenResult> {
+    let res = await rl.openRound(chatId, userId);
+    if (res.kind === "exists" && Date.now() > res.round.closes_at.getTime() + 20_000) {
+      await spin(res.round.id, true); // finish a round whose timer got lost
+      res = await rl.openRound(chatId, userId);
+    }
+    if (res.kind === "exists") return res;
+    schedule(res.round); // first, so a failed post can't leave the round without a spin
+    try {
+      const view = rl.renderOpen(res.round, await link(chatId));
+      const msg = await bot.api.sendMessage(chatId, view.text, {
+        parse_mode: "HTML", reply_markup: view.keyboard,
+        ...(replyTo ? { reply_parameters: { message_id: replyTo, allow_sending_without_reply: true } } : {}),
+      });
+      await rl.setMessage(res.round.id, msg.message_id);
+      res.round.message_id = msg.message_id;
+    } catch (e) {
+      console.error("roulette: posting the round failed:", e instanceof Error ? e.message : String(e));
+    }
+    return res;
+  }
+
+  /** Redraws the open round's group message after a bet. */
+  async function refresh(round: rl.Round) {
+    if (!round.message_id || round.status !== "open") return;
+    const view = rl.renderOpen(round, await link(round.chat_id));
+    await ignoreNotModified(bot.api.editMessageText(round.chat_id, round.message_id, view.text, {
+      parse_mode: "HTML", reply_markup: view.keyboard,
+    }));
+  }
+
+  return { spin, schedule, open, refresh };
+}
+
 const HELP =
   `🎰 <b>Казино</b> (віртуальні гривні, не справжні гроші)\n\n` +
   `/deposit — отримати ${fmt(config.depositAmount)} ₴ (один раз)\n` +
@@ -95,6 +167,7 @@ const HELP =
 export function createBot() {
   const bot = new Bot(config.botToken);
   const sync = tableSync(bot);
+  const roulette = rouletteSync(bot);
 
   // A late or duplicate button answer must never abort the game logic that follows it.
   bot.api.config.use(async (prev, method, payload, signal) => {
@@ -262,54 +335,13 @@ export function createBot() {
   });
 
   // ---------- roulette ----------
-  /** Spins once: only the caller that locks the round does the animation and payout. */
-  async function spinRound(id: number, force = false) {
-    const r = await rl.startSpin(id, force);
-    if (!r) return;
-    const n = rl.spinNumber();
-    if (r.message_id) {
-      for (const frame of rl.spinFrames(n)) {
-        await ignoreNotModified(bot.api.editMessageText(r.chat_id, r.message_id, frame, { parse_mode: "HTML" })).catch(() => {});
-        await sleep(900);
-      }
-    }
-    const done = await rl.settle(r, n);
-    const view = rl.renderDone(done);
-    if (r.message_id) {
-      await bot.api.editMessageText(r.chat_id, r.message_id, view.text, { parse_mode: "HTML", reply_markup: view.keyboard });
-    } else {
-      await bot.api.sendMessage(r.chat_id, view.text, { parse_mode: "HTML", reply_markup: view.keyboard });
-    }
-  }
-
   async function openRoulette(ctx: Context) {
-    let res = await rl.openRound(ctx.chat!.id, ctx.from!.id);
-    if (res.kind === "exists" && Date.now() > res.round.closes_at.getTime() + 20_000) {
-      await spinRound(res.round.id, true); // finish a round whose timer got lost
-      res = await rl.openRound(ctx.chat!.id, ctx.from!.id);
-    }
+    const res = await roulette.open(ctx.chat!.id, ctx.from!.id, ctx.message?.message_id);
     if (res.kind === "exists") {
       const rp = res.round.message_id ? { reply_parameters: { message_id: res.round.message_id, allow_sending_without_reply: true } } : {};
       return ctx.reply("Раунд рулетки вже йде 👆 Став!", rp);
     }
-    const view = rl.renderOpen(res.round);
-    const msg = await ctx.reply(view.text, { parse_mode: "HTML", reply_markup: view.keyboard });
-    await rl.setMessage(res.round.id, msg.message_id);
-    const id = res.round.id;
-    background((async () => {
-      await sleep(rl.ROUND_SEC * 1000 + 300);
-      await spinRound(id);
-    })());
   }
-
-  async function refreshRoulette(ctx: Context, round: rl.Round) {
-    if (!round.message_id) return;
-    const view = rl.renderOpen(round);
-    await ignoreNotModified(ctx.api.editMessageText(round.chat_id, round.message_id, view.text, {
-      parse_mode: "HTML", reply_markup: view.keyboard,
-    }));
-  }
-
   bot.command(["roulette", "rl"], openRoulette);
 
   bot.command("bet", async (ctx) => {
@@ -321,9 +353,9 @@ export function createBot() {
       select id from casino.roulette_rounds where chat_id = ${ctx.chat.id} and status = 'open'`;
     if (!open) return ctx.reply("Зараз немає раунду. Почни: /roulette");
     const r = await rl.placeBet(Number(open.id), actor(ctx), kind, amount);
-    if (r.due) background(spinRound(Number(open.id)));
+    if (r.due) background(roulette.spin(Number(open.id)));
     if (!r.round) return ctx.reply(r.alert);
-    await refreshRoulette(ctx, r.round);
+    await roulette.refresh(r.round);
   });
 
   bot.callbackQuery(/^rl:chip:(\d+):(\d+)$/, async (ctx) => {
@@ -335,8 +367,8 @@ export function createBot() {
     const id = Number(ctx.match[1]);
     const r = await rl.placeBet(id, actor(ctx), ctx.match[2]);
     await ctx.answerCallbackQuery({ text: r.alert });
-    if (r.due) background(spinRound(id));
-    if (r.round) await refreshRoulette(ctx, r.round);
+    if (r.due) background(roulette.spin(id));
+    if (r.round) await roulette.refresh(r.round);
   });
 
   bot.callbackQuery(/^rl:spin:(\d+)$/, async (ctx) => {
@@ -347,7 +379,7 @@ export function createBot() {
     }
     if (!round.bets.length) return ctx.answerCallbackQuery({ text: "Спершу хтось має поставити" });
     await ctx.answerCallbackQuery({ text: "Крутимо! 🎡" });
-    await spinRound(round.id, true);
+    await roulette.spin(round.id, true);
   });
 
   bot.callbackQuery("rl:new", async (ctx) => {

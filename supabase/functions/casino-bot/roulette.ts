@@ -58,6 +58,13 @@ export function parseKind(text: string): string | null {
   return null;
 }
 
+/** Bet kinds the Mini App may send: the outside bets and straight numbers 1..36 ("n17"). */
+export function isKind(kind: string): boolean {
+  if (kind in KINDS) return true;
+  const m = /^n(\d{1,2})$/.exec(kind);
+  return !!m && Number(m[1]) >= 1 && Number(m[1]) <= 36;
+}
+
 export function spinNumber(): number {
   const buf = new Uint32Array(1);
   const limit = Math.floor(0x100000000 / 37) * 37;
@@ -98,6 +105,12 @@ export function openRound(chatId: number, userId: number): Promise<OpenResult> {
 
 export async function getRound(id: number): Promise<Round | null> {
   const [row] = await sql`select * from casino.roulette_rounds where id = ${id}`;
+  return row ? parse(row) : null;
+}
+
+/** The group's newest round (open, spinning or the last finished one). */
+export async function latestRound(chatId: number): Promise<Round | null> {
+  const [row] = await sql`select * from casino.roulette_rounds where chat_id = ${chatId} order by id desc limit 1`;
   return row ? parse(row) : null;
 }
 
@@ -181,18 +194,20 @@ function betLines(r: Round, withResult: boolean): string[] {
   });
 }
 
-export function renderOpen(r: Round): { text: string; keyboard: InlineKeyboard } {
+export function renderOpen(r: Round, appLink?: string): { text: string; keyboard: InlineKeyboard } {
   const left = Math.max(0, Math.ceil((r.closes_at.getTime() - Date.now()) / 1000));
   const text = [
     "🎡 <b>Рулетка</b> — ставки приймаються!",
     `⏱ Обертання приблизно через ${left} с`,
     "",
     "1) Обери фішку (за замовчуванням 500 ₴)  2) Тисни, на що ставиш. Можна кілька ставок.",
+    ...(appLink ? ["🎴 На числа зручніше ставити в Mini App: кнопка нижче"] : []),
     "Число: <code>/bet 1000 17</code>",
     "",
     ...betLines(r, false),
   ].join("\n");
   const kb = new InlineKeyboard();
+  if (appLink) kb.url("🎴 Відкрити рулетку", appLink).row();
   for (const c of CHIPS) kb.text(`🪙 ${c}`, `rl:chip:${r.id}:${c}`);
   kb.row().text(KINDS.red, `rl:bet:${r.id}:red`).text(KINDS.black, `rl:bet:${r.id}:black`).text(KINDS.zero, `rl:bet:${r.id}:zero`);
   kb.row().text(KINDS.even, `rl:bet:${r.id}:even`).text(KINDS.odd, `rl:bet:${r.id}:odd`)
@@ -212,7 +227,7 @@ export function spinFrames(n: number): string[] {
   return frames;
 }
 
-export function renderDone(r: Round): { text: string; keyboard: InlineKeyboard } {
+export function renderDone(r: Round, appLink?: string): { text: string; keyboard: InlineKeyboard } {
   const n = r.result!;
   const won = r.bets.filter((b) => (b.payout ?? 0) > 0);
   const best = won.sort((a, b) => (b.payout! - b.amount) - (a.payout! - a.amount))[0];
@@ -223,5 +238,7 @@ export function renderDone(r: Round): { text: string; keyboard: InlineKeyboard }
     "",
     best ? `🏆 Найбільший виграш: ${esc(best.name)} +${fmt(best.payout! - best.amount)} ₴` : (r.bets.length ? "Казино сьогодні в плюсі 😏" : ""),
   ].join("\n");
-  return { text, keyboard: new InlineKeyboard().text("🔁 Новий раунд", "rl:new") };
+  const kb = new InlineKeyboard().text("🔁 Новий раунд", "rl:new");
+  if (appLink) kb.url("🎴 Mini App", appLink);
+  return { text, keyboard: kb };
 }

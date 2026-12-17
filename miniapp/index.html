@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Блекджек</title>
+<title>Казино</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script>
   // One Mini App for all tables: poker links (startapp=p…) open the poker page.
@@ -41,7 +41,7 @@
     user-select: none;
     -webkit-user-select: none;
   }
-  #app { min-height: 100%; display: flex; flex-direction: column; padding: 12px 12px calc(150px + var(--safe-bottom)); }
+  #app { min-height: 100%; display: flex; flex-direction: column; padding: 12px 12px calc(170px + var(--safe-bottom)); }
 
   /* top bar */
   .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -167,10 +167,100 @@
   @keyframes spin { to { transform: rotate(360deg); } }
   .live { width: 7px; height: 7px; border-radius: 50%; background: #64748b; display: inline-block; }
   .live.on { background: var(--win); box-shadow: 0 0 6px var(--win); }
+
+  /* games menu */
+  .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 10px 0 4px; }
+  .tab {
+    padding: 8px 2px; border-radius: 12px; font-size: 12px; font-weight: 700; text-align: center; color: var(--muted);
+    background: rgba(0,0,0,.22); border: 1px solid rgba(255,255,255,.08); cursor: pointer; white-space: nowrap;
+  }
+  .tab .ico { display: block; font-size: 20px; line-height: 1.1; margin-bottom: 2px; }
+  .tab.on { color: #2b1f05; background: linear-gradient(180deg, #f2d27f, var(--gold) 60%, var(--gold-dim)); border-color: transparent; }
+  .tab.off { opacity: .55; }
+  .head-btns { display: flex; gap: 6px; align-items: center; }
+  .pill {
+    background: rgba(0,0,0,.28); border: 1px solid rgba(255,255,255,.15); color: var(--text); border-radius: 999px;
+    padding: 6px 10px; font-weight: 700; font-size: 13px; cursor: pointer; white-space: nowrap;
+  }
+  #view { flex: 1; display: flex; flex-direction: column; }
+
+  /* slots */
+  .machine {
+    margin: 22px auto 8px; padding: 14px; border-radius: 22px; width: 100%; max-width: 330px;
+    background: linear-gradient(180deg, #3b0d14, #24070c); border: 2px solid var(--gold-dim);
+    box-shadow: 0 10px 30px rgba(0,0,0,.45), inset 0 0 0 4px rgba(0,0,0,.35);
+  }
+  .machine .marquee { text-align: center; font-weight: 900; letter-spacing: 3px; color: var(--gold); margin-bottom: 10px; font-size: 15px; }
+  .reels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .reel {
+    height: 96px; border-radius: 12px; overflow: hidden; position: relative;
+    background: linear-gradient(180deg, #d9d4c7, #fffdf8 30%, #fffdf8 70%, #d9d4c7);
+    box-shadow: inset 0 0 0 2px rgba(0,0,0,.25), inset 0 8px 12px rgba(0,0,0,.18), inset 0 -8px 12px rgba(0,0,0,.18);
+  }
+  .reel .sym { height: 96px; display: grid; place-items: center; font-size: 48px; }
+  .reel .strip { position: absolute; left: 0; right: 0; top: 0; animation: reel .28s linear infinite; filter: blur(1.5px); }
+  .reel .stop { animation: land .32s cubic-bezier(.3,1.6,.5,1) both; }
+  @keyframes reel { from { transform: translateY(0); } to { transform: translateY(-384px); } }
+  @keyframes land { from { transform: translateY(-40px); } to { transform: none; } }
+  .bar {
+    font-size: 22px; font-weight: 900; color: #fff; background: #1b1b1f; padding: 4px 8px; border-radius: 6px;
+    letter-spacing: 1px; box-shadow: inset 0 0 0 2px var(--gold);
+  }
+  .reel.win { box-shadow: inset 0 0 0 3px var(--gold), 0 0 16px rgba(230,192,104,.6); }
+  .paytable { text-align: center; color: var(--muted); font-size: 12px; margin: 10px 0 4px; }
+  .result { text-align: center; min-height: 34px; font-weight: 800; font-size: 20px; margin-top: 8px; }
+  .result.win { color: var(--win); animation: pop .35s ease-out both; }
+  .result.lose { color: var(--muted); font-size: 16px; }
+  .chips { display: flex; gap: 6px; }
+  .chips button { padding: 10px 2px; font-size: 13px; border-radius: 999px; }
+  .chips button.sel { box-shadow: 0 0 0 2px #fff, 0 3px 0 #7d6025; }
+  .chips button:not(.sel) { background: rgba(255,255,255,.1); color: var(--text); box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); }
+
+  /* roulette */
+  .wheel-wrap { position: relative; width: 210px; height: 210px; margin: 14px auto 4px; flex: none; }
+  .wheel-wrap svg { width: 100%; height: 100%; display: block; }
+  #wheel { transform-origin: 50% 50%; }
+  .pointer {
+    position: absolute; left: 50%; top: -6px; transform: translateX(-50%); width: 0; height: 0; z-index: 2;
+    border-left: 10px solid transparent; border-right: 10px solid transparent; border-top: 18px solid var(--gold);
+    filter: drop-shadow(0 2px 2px rgba(0,0,0,.5));
+  }
+  .wheel-center {
+    position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none;
+  }
+  .wheel-center div {
+    width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center; font-weight: 900; font-size: 26px;
+    background: radial-gradient(circle, #5a3a12, #2a1a06); border: 2px solid var(--gold-dim); color: var(--gold);
+  }
+  .wheel-center div.r { color: #fff; background: radial-gradient(circle, #e04452, #9b1b28); }
+  .wheel-center div.k { color: #fff; background: radial-gradient(circle, #3a3a40, #101012); }
+  .wheel-center div.g { color: #fff; background: radial-gradient(circle, #22a35a, #0b5a2e); }
+  .rl-status { text-align: center; font-weight: 800; font-size: 16px; margin: 6px 0 10px; min-height: 22px; }
+  .board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+  .cell {
+    position: relative; border-radius: 8px; padding: 6px 2px; text-align: center; font-weight: 800; font-size: 14px;
+    border: 1px solid rgba(255,255,255,.12); cursor: pointer; color: #fff;
+  }
+  .cell.r { background: #b3242f; } .cell.k { background: #1c1c20; } .cell.g { background: #13804a; } .board .cell.g { grid-column: 1 / -1; }
+  .cell.o { background: rgba(0,0,0,.3); color: var(--text); font-size: 13px; }
+  .cell.hit { box-shadow: 0 0 0 3px var(--gold); }
+  .cell .stake {
+    position: absolute; right: -4px; top: -6px; min-width: 22px; height: 22px; padding: 0 4px; border-radius: 11px;
+    background: radial-gradient(circle, #f2d27f, var(--gold-dim)); color: #2b1f05; font-size: 10px; line-height: 22px;
+    box-shadow: 0 0 0 2px #fff, 0 2px 4px rgba(0,0,0,.5); z-index: 1;
+  }
+  .board-outside { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin-bottom: 4px; }
+  .board-outside .wide { grid-column: span 2; }
+  .board-outside .half { grid-column: span 3; }
+  .closed .cell { opacity: .55; }
+  .betlist { margin-top: 12px; font-size: 13px; color: var(--muted); line-height: 1.6; }
+  .betlist b { color: var(--text); }
+  .betlist .w { color: var(--win); } .betlist .l { color: var(--lose); }
+  .section { margin-top: 14px; font-size: 11px; text-transform: uppercase; letter-spacing: 2px; color: var(--muted); }
 </style>
 </head>
 <body>
-<div id="app"><div class="notice"><div class="spinner"></div>Сідаємо за стіл…</div></div>
+<div id="app"><div id="head"></div><div id="view"><div class="notice"><div class="spinner"></div>Заходимо в казино…</div></div></div>
 <div class="panel" id="panel" hidden></div>
 <div id="toast"></div>
 
@@ -178,26 +268,43 @@
 // ---- settings ----
 const API_URL = "https://ojadoyxeahepycpmjuvf.supabase.co/functions/v1/casino-bot/app";
 const SUPABASE_URL = "https://ojadoyxeahepycpmjuvf.supabase.co";
-// Publishable key: public by design, it only lets the page listen to the table's "something changed" pings.
+// Publishable key: public by design, it only lets the page listen to "something changed" pings.
 const SUPABASE_KEY = "sb_publishable_J56z68XYw4Qn1nuivKO1Dw_zEb2zaEu";
 const SUPABASE_JS = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 
 const tg = window.Telegram?.WebApp;
-const $app = document.getElementById("app");
+const $head = document.getElementById("head");
+const $view = document.getElementById("view");
 const $panel = document.getElementById("panel");
 const $toast = document.getElementById("toast");
 
-let data = null;          // last server answer
-let busy = false;         // an action is in flight
-let pendingRefresh = false;
-let liveOn = false;
-let selectedBet = null;
-const seenCards = new Set(); // cards already on screen, so only new ones get the deal animation
-let lastTableId = null;
-let lastStatus = null;
-
 const fmt = (n) => Number(n).toLocaleString("uk-UA");
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// ---- which game: the link's suffix (…_rl), else the last one used, else blackjack in a group ----
+const TABS = [
+  { id: "bj", ico: "🃏", name: "Блекджек" },
+  { id: "sl", ico: "🎰", name: "Слоти" },
+  { id: "rl", ico: "🎡", name: "Рулетка" },
+  { id: "pk", ico: "♠️", name: "Покер" },
+];
+const startParam = String(tg?.initDataUnsafe?.start_param ?? "");
+const linkGame = (/_(bj|sl|rl)$/.exec(startParam) || [])[1];
+const hasGroupLink = /^[tp]-?\d/.test(startParam);
+let tab = sessionStorage.getItem("tab") || linkGame || (hasGroupLink ? "bj" : "sl");
+if (!TABS.some((t) => t.id === tab && t.id !== "pk")) tab = "bj";
+
+let me = null;            // { id, name, balance, freeSpins, canDeposit }
+let group = hasGroupLink; // the server tells us for sure
+let topics = null;
+let busy = false;
+let pendingRefresh = false;
+let liveOn = false;
+let holdBalance = null;   // balance shown while a spin is still animating
+let clockSkew = 0;
+const serverNow = () => Date.now() + clockSkew;
+const state = { bj: null, sl: null, rl: null };
 
 function haptic(kind) {
   try {
@@ -219,15 +326,16 @@ function toast(text) {
 
 function notice(icon, html) {
   $panel.hidden = true;
-  $app.innerHTML = `<div class="notice"><div class="big">${icon}</div>${html}</div>`;
+  $view.dataset.view = "notice";
+  $view.innerHTML = `<div class="notice"><div class="big">${icon}</div>${html}</div>`;
 }
 
 // ---- server ----
-async function call(action = "state", extra = {}) {
+async function call(game, action = "state", extra = {}) {
   const res = await fetch(API_URL, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ initData: tg?.initData ?? "", action, ...extra }),
+    body: JSON.stringify({ initData: tg?.initData ?? "", game, action, ...extra }),
   });
   let body = null;
   try { body = await res.json(); } catch {}
@@ -235,27 +343,40 @@ async function call(action = "state", extra = {}) {
   return body;
 }
 
-async function refresh() {
+function absorb(game, r) {
+  if (r.me) me = r.me;
+  if (r.now) clockSkew = r.now - Date.now();
+  if (typeof r.group === "boolean") group = r.group;
+  if (r.topics) { topics = r.topics; startLive(); }
+  if (game === "bj" && r.ok) applyBj(r);
+  if (game === "sl" && r.slots) state.sl = { ...(state.sl || {}), info: r.slots };
+  if (game === "rl" && r.ok) state.rl = r;
+}
+
+async function refresh(game = tab) {
+  if (game === "pk") return;
   if (busy) { pendingRefresh = true; return; }
   try {
-    const r = await call("state");
-    if (!r.ok) return fatal(r);
-    apply(r);
+    const r = await call(game, "state");
+    if (r.error === "auth") return fatal(r);
+    absorb(game, r);
+    if (game === tab) render();
   } catch (e) {
     console.error(e);
   }
 }
 
-async function act(action, extra) {
-  if (busy) return;
+async function act(game, action, extra) {
+  if (busy) return null;
   busy = true;
   haptic("tap");
   render(); // shows disabled buttons
+  let r = null;
   try {
-    const r = await call(action, extra);
+    r = await call(game, action, extra);
     if (r.alert) toast(r.alert);
-    if (r.ok) apply(r);
-    else haptic("error");
+    if (!r.ok) haptic("error");
+    absorb(game, r);
   } catch (e) {
     toast("Немає зв'язку, спробуй ще раз");
     haptic("error");
@@ -264,50 +385,97 @@ async function act(action, extra) {
     render();
     if (pendingRefresh) { pendingRefresh = false; refresh(); }
   }
+  return r;
 }
 
 function fatal(r) {
-  if (r.error === "no_table") {
-    notice("🃏", "Цей стіл відкривається з групи.<br>Напиши <b>/bj</b> у групі з ботом і натисни <b style='white-space:nowrap'>«🎴 Відкрити стіл»</b> під грою.");
-  } else if (r.error === "auth") {
-    notice("🔒", "Не вдалося перевірити вхід через Telegram.<br>Закрий і відкрий стіл кнопкою з групи ще раз.");
-  } else {
-    notice("⚠️", esc(r.alert || "Щось пішло не так"));
-  }
+  $head.innerHTML = "";
+  notice("🔒", "Не вдалося перевірити вхід через Telegram.<br>Закрий і відкрий Mini App кнопкою з групи ще раз.");
 }
 
-// ---- live updates: the server pings the table's channel on every change ----
+// ---- live updates: the server pings the group's channels on every change ----
 let liveStarted = false;
-async function startLive(topic) {
-  if (liveStarted) return;
+async function startLive() {
+  if (liveStarted || !topics) return;
   liveStarted = true;
   try {
     const { createClient } = await import(SUPABASE_JS);
     const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false } });
-    sb.channel(topic)
-      .on("broadcast", { event: "changed" }, () => refresh())
-      .subscribe((status) => {
-        liveOn = status === "SUBSCRIBED";
-        const dot = document.querySelector(".live");
-        if (dot) dot.classList.toggle("on", liveOn);
-        if (liveOn) refresh(); // catch anything missed while connecting
-      });
+    for (const [game, topic] of Object.entries(topics)) {
+      sb.channel(topic)
+        .on("broadcast", { event: "changed" }, () => { if (tab === game) refresh(game); })
+        .subscribe((status) => {
+          liveOn = status === "SUBSCRIBED";
+          document.querySelectorAll(".live").forEach((d) => d.classList.toggle("on", liveOn));
+          if (liveOn && tab === game) refresh(game); // catch anything missed while connecting
+        });
+    }
   } catch (e) {
     console.error("live updates unavailable", e);
   }
 }
 // Safety net in case a ping is lost.
-setInterval(() => { if (!document.hidden) refresh(); }, 12000);
+setInterval(() => { if (!document.hidden && tab !== "sl") refresh(); }, 12000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
 
-// ---- state → screen ----
-function apply(r) {
-  const prev = data;
-  data = r;
-  startLive(r.topic);
+// ---- header + games menu ----
+function renderHead() {
+  const bal = holdBalance ?? me?.balance;
+  const balance = bal == null ? "—" : `${fmt(bal)} ₴`;
+  const cur = TABS.find((t) => t.id === tab);
+  $head.innerHTML = `<div class="top">
+      <div class="title">${cur.ico} ${cur.name} <span class="live${liveOn ? " on" : ""}" title="живе оновлення"></span></div>
+      <div class="head-btns">
+        ${me?.canDeposit ? `<span class="pill" data-wallet="deposit">💸 Депозит</span>` : `<span class="pill" data-wallet="bonus" title="щоденний бонус">🎁</span>`}
+        <div class="balance">💰 ${balance}</div>
+      </div>
+    </div>
+    <div class="tabs">${TABS.map((t) => `<div class="tab${t.id === tab ? " on" : ""}${t.id !== "sl" && !group ? " off" : ""}" data-tab="${t.id}"><span class="ico">${t.ico}</span>${t.name}</div>`).join("")}</div>`;
+}
+
+$head.addEventListener("click", async (e) => {
+  const w = e.target.closest("[data-wallet]");
+  if (w) { await act("wallet", w.dataset.wallet); return; }
+  const t = e.target.closest("[data-tab]");
+  if (!t || t.dataset.tab === tab) return;
+  if (t.dataset.tab === "pk") {
+    if (!group) { toast("Покер грається в групі: напиши /poker у групі з ботом"); return; }
+    haptic("tap");
+    location.href = "poker.html" + location.search + location.hash; // same Telegram launch data
+    return;
+  }
+  tab = t.dataset.tab;
+  sessionStorage.setItem("tab", tab);
+  haptic("tap");
+  render();
+  refresh();
+});
+
+function render() {
+  if (!me && tab !== "sl" && !state[tab]) return; // first answer not here yet
+  renderHead();
+  if (tab !== "rl") stopWheelLoop();
+  if (tab === "bj") renderBj();
+  else if (tab === "sl") renderSlots();
+  else if (tab === "rl") renderRoulette();
+}
+
+function noGroup(icon, cmd) {
+  notice(icon, `Ця гра йде на всю групу.<br>Напиши <b>${cmd}</b> у групі з ботом і відкрий Mini App кнопкою під грою.<br><br>🎰 Слоти працюють і тут.`);
+}
+
+// =====================================================================
+// 🃏 Blackjack
+// =====================================================================
+let selectedBet = null;
+const seenCards = new Set(); // cards already on screen, so only new ones get the deal animation
+let lastTableId = null;
+
+function applyBj(r) {
+  const prev = state.bj;
+  state.bj = r;
   const t = r.table;
-  if (t && (t.id !== lastTableId)) { seenCards.clear(); }
-  // haptics on important moments
+  if (t && t.id !== lastTableId) seenCards.clear();
   if (t && prev?.table?.id === t.id) {
     if (prev.table.status !== "playing" && t.status === "playing") haptic("deal");
     if (prev.table.turnId !== t.turnId && t.turnId === r.me.id) haptic("warning");
@@ -317,8 +485,6 @@ function apply(r) {
     }
   }
   lastTableId = t?.id ?? null;
-  lastStatus = t?.status ?? null;
-  render();
 }
 
 function cardHtml(c, key) {
@@ -331,10 +497,8 @@ function cardHtml(c, key) {
   return `<div class="card${red ? " red" : ""}${cls}"><span class="r">${esc(rank)}</span><span class="s1">${suit}</span><span class="s">${suit}</span></div>`;
 }
 function handHtml(cards, prefix) {
-  // A face-down card that turns over is a new card for the animation.
   return `<div class="hand">${cards.map((c, i) => cardHtml(c, `${prefix}:${i}:${c}`)).join("")}</div>`;
 }
-
 function outcomeClass(s) {
   if (s.payout == null) return "";
   if (s.payout > s.bet) return "win";
@@ -343,7 +507,7 @@ function outcomeClass(s) {
 }
 const STATUS_LABEL = { stand: "✋ досить", bust: "💥 перебір", blackjack: "⭐ блекджек" };
 
-function seatHtml(s, t, me) {
+function seatHtml(s, t) {
   const isMe = s.id === me.id;
   const isTurn = t.status === "playing" && t.turnId === s.id;
   let badge = "";
@@ -353,7 +517,6 @@ function seatHtml(s, t, me) {
   } else if (isTurn) badge = `<span class="badge turn">хід</span>`;
   else if (STATUS_LABEL[s.status] && t.status === "playing") badge = `<span class="badge">${STATUS_LABEL[s.status]}</span>`;
   else if (t.status === "lobby") badge = `<span class="badge">готовий</span>`;
-
   let timer = "";
   if (isTurn && t.turnDeadline) {
     const left = Math.max(0, t.turnDeadline - serverNow());
@@ -367,19 +530,12 @@ function seatHtml(s, t, me) {
   </div>`;
 }
 
-let clockSkew = 0;
-const serverNow = () => Date.now() + clockSkew;
-
-function render() {
-  if (!data) return;
-  clockSkew = data.now ? data.now - Date.now() : 0;
-  const { table: t, me } = data;
-  const balance = me.balance == null ? "—" : `${fmt(me.balance)} ₴`;
-  let html = `<div class="top">
-      <div class="title">🃏 Блекджек <span class="live${liveOn ? " on" : ""}" title="живе оновлення"></span></div>
-      <div class="balance">💰 ${balance}</div>
-    </div>`;
-
+function renderBj() {
+  if (!group) return noGroup("🃏", "/bj");
+  const data = state.bj;
+  if (!data) { $view.dataset.view = "wait"; $view.innerHTML = `<div class="notice"><div class="spinner"></div></div>`; $panel.hidden = true; return; }
+  const t = data.table;
+  let html = "";
   if (!t) {
     html += `<div class="notice"><div class="big">🎩</div>У цій групі ще немає столу.<br>Обери ставку й відкрий перший!</div>`;
   } else {
@@ -395,47 +551,47 @@ function render() {
         ${t.dealer.length ? handHtml(t.dealer, `d${t.id}`) : `<div class="hand" style="align-items:center;color:var(--muted);font-size:13px">чекає на роздачу</div>`}
       </div>
       <div class="arc">блекджек 3:2 · дилер стоїть на 17</div>
-      <div class="seats">${t.seats.length ? t.seats.map((s) => seatHtml(s, t, me)).join("") : `<div class="empty">За столом поки нікого. Обери ставку й сідай!</div>`}</div>`;
+      <div class="seats">${t.seats.length ? t.seats.map((s) => seatHtml(s, t)).join("") : `<div class="empty">За столом поки нікого. Обери ставку й сідай!</div>`}</div>`;
   }
-  $app.innerHTML = html;
-  renderPanel();
+  $view.dataset.view = "bj";
+  $view.innerHTML = html;
+  renderBjPanel();
 }
 
 function betButtons(action) {
-  const opts = data.betOptions ?? [500, 1000, 5000, 10000];
-  return `<div class="row bets">${opts.map((b) => `<button data-act="${action}" data-bet="${b}" ${busy ? "disabled" : ""}>${fmt(b)} ₴</button>`).join("")}</div>`;
+  const opts = state.bj.betOptions ?? [500, 1000, 5000, 10000];
+  return `<div class="row bets">${opts.map((b) => `<button data-game="bj" data-act="${action}" data-bet="${b}" ${busy ? "disabled" : ""}>${fmt(b)} ₴</button>`).join("")}</div>`;
 }
 
-function renderPanel() {
-  const { table: t, me } = data;
+function renderBjPanel() {
+  const data = state.bj;
+  const t = data.table;
   const dis = busy ? "disabled" : "";
   let hint = "", rows = "";
   const mine = t?.seats.find((s) => s.id === me.id);
   const noMoney = me.balance == null || me.balance < (data.betOptions?.[0] ?? 500);
+  const broke = "Замало грошей: тисни <b>🎁</b> або <b>💸</b> угорі";
 
   if (!t || t.status === "finished") {
-    hint = noMoney ? "Замало грошей: напиши <b>/deposit</b> або <b>бонус</b> у групі" : "Нова роздача: обери ставку";
+    hint = noMoney ? broke : "Нова роздача: обери ставку";
     rows = betButtons("new");
   } else if (t.status === "lobby") {
     const host = t.seats.find((s) => s.id === t.hostId);
     if (!mine) {
-      if (t.seats.length >= (data.maxSeats ?? 6)) { hint = "Стіл заповнений, дочекайся наступної роздачі"; }
-      else {
-        hint = noMoney ? "Замало грошей: напиши <b>/deposit</b> або <b>бонус</b> у групі" : "Сідай за стіл: обери ставку";
-        rows = betButtons("join");
-      }
+      if (t.seats.length >= (data.maxSeats ?? 6)) hint = "Стіл заповнений, дочекайся наступної роздачі";
+      else { hint = noMoney ? broke : "Сідай за стіл: обери ставку"; rows = betButtons("join"); }
     } else {
       const iAmHost = t.hostId === me.id;
       hint = iAmHost ? "Коли всі сядуть, тисни «Роздати»" : `Чекаємо, поки <b>${esc(host?.name ?? "господар столу")}</b> роздасть карти`;
-      rows = `<div class="row"><button class="ghost" data-act="leave" ${dis}>🚪 Встати</button>${iAmHost ? `<button data-act="deal" ${dis}>▶️ Роздати</button>` : ""}</div>`;
+      rows = `<div class="row"><button class="ghost" data-game="bj" data-act="leave" ${dis}>🚪 Встати</button>${iAmHost ? `<button data-game="bj" data-act="deal" ${dis}>▶️ Роздати</button>` : ""}</div>`;
     }
   } else if (t.status === "playing") {
     const cur = t.seats.find((s) => s.id === t.turnId);
     if (cur && cur.id === me.id) {
       hint = `Твій хід · <b data-left="${t.turnDeadline}">${secondsLeft(t.turnDeadline)}</b> с`;
       const canDouble = cur.hand.length === 2 && (me.balance ?? 0) >= cur.bet;
-      rows = `<div class="row"><button data-act="hit" ${dis}>➕ Ще</button><button class="red" data-act="stand" ${dis}>✋ Досить</button></div>` +
-        (canDouble ? `<div class="row"><button class="ghost" data-act="double" ${dis}>✖️2 Подвоїти</button></div>` : "");
+      rows = `<div class="row"><button data-game="bj" data-act="hit" ${dis}>➕ Ще</button><button class="red" data-game="bj" data-act="stand" ${dis}>✋ Досить</button></div>` +
+        (canDouble ? `<div class="row"><button class="ghost" data-game="bj" data-act="double" ${dis}>✖️2 Подвоїти</button></div>` : "");
     } else if (cur) {
       hint = `Ходить <b>${esc(cur.name)}</b> · <span data-left="${t.turnDeadline}">${secondsLeft(t.turnDeadline)}</span> с`;
     } else {
@@ -443,7 +599,6 @@ function renderPanel() {
     }
     if (!mine) hint += "<br>Ти дивишся цю роздачу, сядеш у наступну";
   }
-
   $panel.hidden = false;
   $panel.innerHTML = `<div class="hint">${hint}</div>${rows}`;
 }
@@ -452,36 +607,310 @@ function secondsLeft(deadline) {
   return deadline ? Math.max(0, Math.ceil((deadline - serverNow()) / 1000)) : "";
 }
 
-// Tick the turn timers once a second; ask the server again when a turn runs out (the bot auto-stands).
+// =====================================================================
+// 🎰 Slots: the server rolls 1..64 like Telegram's 🎰 dice, the page only shows it
+// =====================================================================
+const SYMS = ["BAR", "🍇", "🍋", "7️⃣"];
+const SLOT_BETS = [100, 500, 1000, 5000, 10000];
+let slBet = Number(sessionStorage.getItem("slBet")) || 100;
+let slSpinning = false;
+let slLast = null; // last spin result
+
+const symHtml = (s) => (s === "BAR" ? `<span class="bar">BAR</span>` : s);
+const stripHtml = () => `<div class="strip">${[...SYMS, ...SYMS].map((s) => `<div class="sym">${symHtml(s)}</div>`).join("")}</div>`;
+
+function renderSlots() {
+  if ($view.dataset.view !== "sl") {
+    $view.dataset.view = "sl";
+    const reels = slLast?.reels ?? ["7️⃣", "7️⃣", "7️⃣"];
+    $view.innerHTML = `<div class="machine">
+        <div class="marquee">★ PIVNOY SLOTS ★</div>
+        <div class="reels">${reels.map((s, i) => `<div class="reel" id="reel${i}"><div class="sym">${symHtml(s)}</div></div>`).join("")}</div>
+      </div>
+      <div class="result" id="sl-result"></div>
+      <div class="paytable">7️⃣7️⃣7️⃣ ×20 · три однакові ×7 · дві 7️⃣ ×2</div>`;
+    showSlotResult();
+  }
+  const dis = busy || slSpinning ? "disabled" : "";
+  const free = me?.freeSpins ?? 0;
+  const freeBet = state.sl?.info?.freeSpinBet ?? 100;
+  $panel.hidden = false;
+  $panel.innerHTML = `<div class="hint">${(me?.balance ?? 0) < slBet && !free ? "Замало грошей: тисни <b>🎁</b> або <b>💸</b> угорі" : "Ставка на спін"}</div>
+    <div class="row chips">${SLOT_BETS.map((b) => `<button data-slbet="${b}" class="${b === slBet ? "sel" : ""}" ${dis}>${fmt(b)}</button>`).join("")}</div>
+    <div class="row"><button data-game="sl" data-act="spin" ${dis}>🎰 Крутити · ${fmt(slBet)} ₴</button>${free ? `<button class="ghost" data-game="sl" data-act="free" ${dis} style="flex:.7">🎟 Фріспін ×${free}<br><small style="font-weight:500">як ${fmt(freeBet)} ₴</small></button>` : ""}</div>`;
+}
+
+function showSlotResult() {
+  const el = document.getElementById("sl-result");
+  if (!el) return;
+  if (!slLast || slSpinning) { el.className = "result"; el.textContent = ""; return; }
+  if (slLast.mult > 0) {
+    el.className = "result win";
+    el.textContent = `${slLast.mult >= 20 ? "🎉 ДЖЕКПОТ! " : "🎉 "}+${fmt(slLast.payout)} ₴ (×${slLast.mult})`;
+  } else {
+    el.className = "result lose";
+    el.textContent = slLast.free ? "Мимо · фріспін" : `Мимо · −${fmt(slLast.bet)} ₴`;
+  }
+}
+
+async function spinSlots(action) {
+  if (busy || slSpinning) return;
+  slSpinning = true;
+  holdBalance = me?.balance ?? null;
+  if (action === "spin" && holdBalance != null && holdBalance >= slBet) holdBalance -= slBet;
+  showSlotResult();
+  for (let i = 0; i < 3; i++) {
+    const el = document.getElementById(`reel${i}`);
+    if (el) { el.classList.remove("win"); el.innerHTML = stripHtml(); }
+  }
+  const started = Date.now();
+  const r = await act("sl", action, action === "spin" ? { bet: slBet } : {});
+  const spin = r?.spin;
+  if (!spin) {
+    // refused or no connection: put the old symbols back
+    for (let i = 0; i < 3; i++) {
+      const el = document.getElementById(`reel${i}`);
+      if (el) el.innerHTML = `<div class="sym">${symHtml(slLast?.reels?.[i] ?? "7️⃣")}</div>`;
+    }
+    slSpinning = false; holdBalance = null; render();
+    return;
+  }
+  await sleep(Math.max(0, 700 - (Date.now() - started)));
+  for (let i = 0; i < 3; i++) {
+    await sleep(i === 0 ? 0 : 380);
+    const el = document.getElementById(`reel${i}`);
+    if (el) el.innerHTML = `<div class="sym stop">${symHtml(spin.reels[i])}</div>`;
+    haptic("tap");
+  }
+  await sleep(350);
+  slLast = spin;
+  slSpinning = false;
+  holdBalance = null;
+  if (spin.mult > 0) {
+    const sevens = spin.reels.map((s) => s === "7️⃣");
+    const all = spin.reels.every((s) => s === spin.reels[0]);
+    for (let i = 0; i < 3; i++) if (all || sevens[i]) document.getElementById(`reel${i}`)?.classList.add("win");
+    haptic("success");
+  }
+  showSlotResult();
+  render();
+}
+
+// =====================================================================
+// 🎡 Roulette: the group's round, shared with the chat message
+// =====================================================================
+const ORDER = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26];
+const REDS = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
+const colorCls = (n) => (n === 0 ? "g" : REDS.has(n) ? "r" : "k");
+const colorDot = (n) => (n === 0 ? "🟢" : REDS.has(n) ? "🔴" : "⚫");
+const KIND_LABEL = {
+  red: "🔴 Червоне", black: "⚫ Чорне", even: "Парне", odd: "Непарне", low: "1–18", high: "19–36",
+  d1: "1–12", d2: "13–24", d3: "25–36", zero: "🟢 Зеро",
+};
+const kindLabel = (k) => KIND_LABEL[k] ?? (k.startsWith("n") ? `число ${k.slice(1)}` : k);
+const STEP = 360 / 37;
+
+let rlChip = Number(sessionStorage.getItem("rlChip")) || 500;
+let wheelAngle = 0;
+let wheelLoop = null;
+let revealed = null;   // id of the round whose result is shown
+let animating = null;  // id of the round being spun on screen
+
+function wheelSvg() {
+  const R = 100, r1 = 98, r2 = 70;
+  let s = `<svg viewBox="0 0 200 200"><g id="wheel"><circle cx="100" cy="100" r="${R}" fill="#3a2510"/>`;
+  ORDER.forEach((n, i) => {
+    const a0 = ((i - 0.5) * STEP - 90) * Math.PI / 180, a1 = ((i + 0.5) * STEP - 90) * Math.PI / 180;
+    const p = (rad, a) => `${100 + rad * Math.cos(a)},${100 + rad * Math.sin(a)}`;
+    const fill = n === 0 ? "#13804a" : REDS.has(n) ? "#b3242f" : "#1c1c20";
+    s += `<path d="M${p(r2, a0)} L${p(r1, a0)} A${r1},${r1} 0 0 1 ${p(r1, a1)} L${p(r2, a1)} A${r2},${r2} 0 0 0 ${p(r2, a0)} Z" fill="${fill}" stroke="#e6c068" stroke-width=".4"/>`;
+    const am = (i * STEP - 90) * Math.PI / 180;
+    s += `<text x="${100 + 86 * Math.cos(am)}" y="${100 + 86 * Math.sin(am)}" fill="#fff" font-size="7" font-weight="700" text-anchor="middle" dominant-baseline="central" transform="rotate(${i * STEP} ${100 + 86 * Math.cos(am)} ${100 + 86 * Math.sin(am)})">${n}</text>`;
+  });
+  s += `<circle cx="100" cy="100" r="${r2}" fill="#2a1a06" stroke="#b8954a" stroke-width="1.5"/></g></svg>`;
+  return s;
+}
+
+function setWheel(angle, transition = "none") {
+  const w = document.getElementById("wheel");
+  if (!w) return;
+  w.style.transition = transition;
+  w.style.transform = `rotate(${angle}deg)`;
+  wheelAngle = angle;
+}
+const restAngle = (n) => -ORDER.indexOf(n) * STEP;
+
+function startWheelLoop() {
+  if (wheelLoop) return;
+  const tick = () => { setWheel(wheelAngle + 7); wheelLoop = requestAnimationFrame(tick); };
+  wheelLoop = requestAnimationFrame(tick);
+}
+function stopWheelLoop() { if (wheelLoop) cancelAnimationFrame(wheelLoop); wheelLoop = null; }
+
+async function landWheel(round) {
+  animating = round.id;
+  stopWheelLoop();
+  const base = ((restAngle(round.result) % 360) + 360) % 360;
+  let target = wheelAngle + 720;
+  target += ((base - (target % 360)) % 360 + 360) % 360;
+  setWheel(target, "transform 3.4s cubic-bezier(.12,.65,.18,1)");
+  await sleep(3500);
+  animating = null;
+  revealed = round.id;
+  const mine = round.bets.filter((b) => b.id === me?.id);
+  if (mine.length) {
+    const net = mine.reduce((a, b) => a + (b.payout ?? 0) - b.amount, 0);
+    haptic(net > 0 ? "success" : "error");
+  }
+  holdBalance = null;
+  render();
+}
+
+function myStakes(round) {
+  const m = {};
+  if (!round || round.status === "done") return m;
+  for (const b of round.bets) if (b.id === me?.id) m[b.kind] = (m[b.kind] ?? 0) + b.amount;
+  return m;
+}
+
+function cell(kind, label, cls, stakes, extra = "") {
+  const st = stakes[kind] ? `<span class="stake">${stakes[kind] >= 1000 ? `${stakes[kind] / 1000}k` : stakes[kind]}</span>` : "";
+  return `<div class="cell ${cls}${extra}" data-kind="${kind}">${label}${st}</div>`;
+}
+
+function renderRoulette() {
+  if (!group) return noGroup("🎡", "/roulette");
+  const data = state.rl;
+  if ($view.dataset.view !== "rl") {
+    $view.dataset.view = "rl";
+    $view.innerHTML = `<div class="wheel-wrap"><div class="pointer"></div>${wheelSvg()}<div class="wheel-center"><div id="rl-num">🎡</div></div></div>
+      <div class="rl-status" id="rl-status"></div>
+      <div id="rl-board"></div>
+      <div class="betlist" id="rl-bets"></div>`;
+    const r0 = data?.roulette;
+    if (r0?.result != null && r0.status === "done") { setWheel(restAngle(r0.result)); revealed = r0.id; }
+    else setWheel(wheelAngle);
+  }
+  if (!data) { $panel.hidden = true; return; }
+  const round = data.roulette;
+
+  // wheel: spin while the server spins, land on the result when it is in
+  if (round?.status === "spinning") { startWheelLoop(); holdBalance ??= me?.balance ?? null; }
+  else if (round?.status === "done" && revealed !== round.id && animating !== round.id) {
+    if (wheelLoop || (state.rlSeen && state.rlSeen === round.id)) landWheel(round);
+    else { revealed = round.id; setWheel(restAngle(round.result)); }
+  }
+  if (round && round.status !== "done") state.rlSeen = round.id;
+
+  const shown = round && round.status === "done" && revealed === round.id;
+  const $num = document.getElementById("rl-num");
+  if (shown) { $num.className = colorCls(round.result); $num.textContent = round.result; }
+  else { $num.className = ""; $num.textContent = "🎡"; }
+
+  const open = round?.status === "open";
+  let status;
+  if (!round) status = "Раундів ще не було";
+  else if (open) status = `Ставки ще <span data-left="${round.closesAt}">${secondsLeft(round.closesAt)}</span> с`;
+  else if (!shown) status = "Крутиться… 🎡";
+  else status = `Випало: ${colorDot(round.result)} ${round.result}`;
+  document.getElementById("rl-status").innerHTML = status;
+
+  const stakes = myStakes(round);
+  const hit = (k) => {
+    if (!shown) return "";
+    const n = round.result;
+    const ok = { red: n && REDS.has(n), black: n && !REDS.has(n), even: n && n % 2 === 0, odd: n % 2 === 1, low: n >= 1 && n <= 18, high: n >= 19, d1: n >= 1 && n <= 12, d2: n >= 13 && n <= 24, d3: n >= 25, zero: n === 0 }[k];
+    return (ok ?? k === `n${n}`) ? " hit" : "";
+  };
+  let board = `<div class="${open ? "" : "closed"}"><div class="board-outside">
+      ${cell("red", "Червоне", "r half", stakes, hit("red"))}${cell("black", "Чорне", "k half", stakes, hit("black"))}
+      ${cell("even", "Парне", "o wide", stakes, hit("even"))}${cell("odd", "Непарне", "o wide", stakes, hit("odd"))}${cell("low", "1–18", "o", stakes, hit("low"))}${cell("high", "19–36", "o", stakes, hit("high"))}
+      ${cell("d1", "1–12", "o wide", stakes, hit("d1"))}${cell("d2", "13–24", "o wide", stakes, hit("d2"))}${cell("d3", "25–36", "o wide", stakes, hit("d3"))}
+    </div><div class="board">${cell("zero", "0", "g", stakes, hit("zero"))}`;
+  for (let n = 1; n <= 36; n++) board += cell(`n${n}`, n, colorCls(n), stakes, hit(`n${n}`));
+  board += `</div></div>`;
+  document.getElementById("rl-board").innerHTML = `<div class="section" style="margin:0 0 6px">${open ? `Тисни на поле, щоб поставити ${fmt(rlChip)} ₴` : "Поле"}</div>` + board;
+
+  let list = "";
+  if (round?.bets.length) {
+    list = `<div class="section">Ставки</div>` + round.bets.map((b) => {
+      let tail = "";
+      if (shown) tail = b.payout ? ` <span class="w">✅ +${fmt(b.payout - b.amount)}</span>` : ` <span class="l">❌</span>`;
+      return `<div>${b.id === me?.id ? "🫵 " : "👤 "}<b>${esc(b.name)}</b>: ${fmt(b.amount)} ₴ на ${kindLabel(b.kind)}${tail}</div>`;
+    }).join("");
+  } else if (open) list = `<div class="section">Ставок поки немає</div>`;
+  document.getElementById("rl-bets").innerHTML = list;
+
+  // panel
+  const dis = busy ? "disabled" : "";
+  let hint = "", rows = "";
+  if (open) {
+    hint = "Фішка:";
+    rows = `<div class="row chips">${(data.chips ?? [100, 500, 1000, 5000]).map((c) => `<button data-rlchip="${c}" class="${c === rlChip ? "sel" : ""}">${fmt(c)}</button>`).join("")}</div>`;
+    if (round.createdBy === me?.id && round.bets.length) rows += `<div class="row"><button data-game="rl" data-act="spin" ${dis}>🎡 Крутити зараз</button></div>`;
+  } else if (!round || shown) {
+    hint = "Новий раунд: 30 секунд на ставки для всієї групи";
+    rows = `<div class="row"><button data-game="rl" data-act="open" ${dis}>🎡 Новий раунд</button></div>`;
+  } else {
+    hint = "Кулька біжить…";
+  }
+  $panel.hidden = false;
+  $panel.innerHTML = `<div class="hint">${hint}</div>${rows}`;
+}
+
+$view.addEventListener("click", (e) => {
+  const c = e.target.closest("[data-kind]");
+  if (!c || tab !== "rl") return;
+  const round = state.rl?.roulette;
+  if (round?.status !== "open") { toast("Ставки зараз не приймаються"); return; }
+  act("rl", "bet", { kind: c.dataset.kind, amount: rlChip });
+});
+
+// ---- timers: turn and betting countdowns; ask the server again when one runs out ----
 setInterval(() => {
   document.querySelectorAll("[data-left]").forEach((el) => { el.textContent = secondsLeft(Number(el.dataset.left)); });
   document.querySelectorAll(".timer").forEach((el) => {
     const left = Math.max(0, Number(el.dataset.deadline) - serverNow());
     el.style.width = `${Math.min(100, left / 600)}%`;
   });
-  const d = data?.table?.turnDeadline;
+  const d = tab === "bj" ? state.bj?.table?.turnDeadline : tab === "rl" && state.rl?.roulette?.status === "open" ? state.rl.roulette.closesAt : null;
   if (d && serverNow() > d + 1500 && serverNow() < d + 2600) refresh();
 }, 1000);
 
 $panel.addEventListener("click", (e) => {
+  const sb = e.target.closest("[data-slbet]");
+  if (sb) { slBet = Number(sb.dataset.slbet); sessionStorage.setItem("slBet", slBet); haptic("tap"); render(); return; }
+  const rc = e.target.closest("[data-rlchip]");
+  if (rc) { rlChip = Number(rc.dataset.rlchip); sessionStorage.setItem("rlChip", rlChip); haptic("tap"); render(); return; }
   const b = e.target.closest("button[data-act]");
   if (!b) return;
-  const action = b.dataset.act;
+  const game = b.dataset.game, action = b.dataset.act;
+  if (game === "sl") return spinSlots(action);
   const bet = b.dataset.bet ? Number(b.dataset.bet) : undefined;
-  act(action, bet ? { bet } : {});
+  act(game, action, bet ? { bet } : {});
 });
 
 // ---- start ----
 if (window.__toPoker) {
   // leaving for poker.html
 } else if (!tg || !tg.initData) {
-  notice("🃏", "Цей стіл працює всередині Telegram.<br>Напиши <b>/bj</b> у групі з ботом і натисни <b style='white-space:nowrap'>«🎴 Відкрити стіл»</b>.");
+  notice("🎰", "Це казино працює всередині Telegram.<br>Напиши <b>/bj</b>, <b>/roulette</b> або <b>/poker</b> у групі з ботом і натисни кнопку Mini App під грою.");
 } else {
   tg.ready();
   tg.expand();
   try { tg.setHeaderColor("#0d5a3a"); tg.setBackgroundColor("#073824"); } catch {}
   try { tg.disableVerticalSwipes?.(); } catch {}
-  refresh();
+  (async () => {
+    // Who am I and is there a group: one cheap call, then the chosen game.
+    try {
+      const r = await call("sl", "state");
+      if (r.error === "auth") return fatal(r);
+      absorb("sl", r);
+    } catch (e) { console.error(e); }
+    if (!group && tab !== "sl") tab = "sl";
+    render();
+    if (tab !== "sl") refresh();
+  })();
 }
 </script>
 </body>
