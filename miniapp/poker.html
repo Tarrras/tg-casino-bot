@@ -33,6 +33,7 @@
 
   .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .title { font-weight: 800; letter-spacing: .5px; font-size: 18px; display: flex; align-items: center; gap: 6px; }
+  .back { color: var(--muted); font-size: 14px; font-weight: 700; text-decoration: none; padding: 6px 8px 6px 0; }
   .title small { font-weight: 600; color: var(--muted); font-size: 12px; letter-spacing: 0; }
   .balance {
     background: rgba(0,0,0,.35); border: 1px solid rgba(230,192,104,.45); color: var(--gold);
@@ -397,7 +398,7 @@ function render() {
   const lastLog = t.log.slice(-2).map((l) => esc(l)).join(" · ");
 
   $app.innerHTML = `<div class="top">
-      <div class="title">♠️ Покер <small>холдем</small> <span class="live${liveOn ? " on" : ""}"></span></div>
+      <div class="title" style="gap:8px"><a class="back" href="#" data-menu>← Меню</a>♠️ Покер <small>холдем</small> <span class="live${liveOn ? " on" : ""}"></span></div>
       <div class="balance">💰 ${balance}</div>
     </div>
     <div class="table">
@@ -539,6 +540,13 @@ $panel.addEventListener("input", (e) => {
   raiseTo = Number(e.target.value);
   document.getElementById("raiseV").textContent = `${fmt(raiseTo)} ₴`;
   document.getElementById("raiseGo").textContent = raiseLabel(data.table, raiseTo);
+});
+
+// "← Меню": back to the games menu, keeping Telegram's launch data.
+$app.addEventListener("click", (e) => {
+  if (!e.target.closest("[data-menu]")) return;
+  e.preventDefault();
+  location.href = "index.html" + location.search + location.hash;
 });
 
 // ---- start ----

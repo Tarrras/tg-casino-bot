@@ -5,7 +5,7 @@ import * as pk from "./poker.ts";
 import { credit, debit, recordRound } from "./wallet.ts";
 import { upsertPlayer } from "./players.ts";
 import { isGroupMember, verifyInitData } from "./miniapp.ts";
-import { parsePokerParam, pokerLink } from "./tablelink.ts";
+import { parsePokerParam, parseTableParam, pokerLink } from "./tablelink.ts";
 
 // Poker table API for the Mini App: POST .../casino-bot/poker {initData, action, amount?, to?}.
 // One table per group, kept in casino.poker_tables.state. The player comes only from Telegram's
@@ -203,7 +203,8 @@ export function pokerApp(bot: Bot) {
 
     const auth = await verifyInitData(body.initData ?? "");
     if (!auth) return json({ ok: false, error: "auth", alert: "Відкрий стіл кнопкою з групи ще раз" }, 401);
-    const chatId = await parsePokerParam(auth.startParam);
+    // A poker link, or the group's blackjack link when the player comes from the Mini App menu.
+    const chatId = (await parsePokerParam(auth.startParam)) ?? (await parseTableParam(auth.startParam));
     if (chatId === null) return json({ ok: false, error: "no_table", alert: "Відкрий стіл кнопкою під /poker у групі" }, 400);
 
     const action = (body.action ?? "state") as Action;

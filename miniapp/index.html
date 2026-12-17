@@ -7,8 +7,13 @@
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script>
   // One Mini App for all tables: poker links (startapp=p…) open the poker page.
-  window.__toPoker = String(window.Telegram?.WebApp?.initDataUnsafe?.start_param ?? "").startsWith("p");
-  if (window.__toPoker) location.replace("poker.html" + location.search + location.hash);
+  // Only on the first load, so "← Меню" on the poker page can come back here.
+  window.__toPoker = String(window.Telegram?.WebApp?.initDataUnsafe?.start_param ?? "").startsWith("p")
+    && !sessionStorage.getItem("pokerRedirected");
+  if (window.__toPoker) {
+    sessionStorage.setItem("pokerRedirected", "1");
+    location.replace("poker.html" + location.search + location.hash);
+  }
 </script>
 <style>
   :root {
