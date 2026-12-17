@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Блекджек</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --felt: #0d5a3a;
+    --felt-dark: #073824;
+    --felt-edge: #05261a;
+    --gold: #e6c068;
+    --gold-dim: #b8954a;
+    --text: #f4f1e8;
+    --muted: #a9c4b5;
+    --red: #d32f3a;
+    --ink: #1b1b1f;
+    --win: #4ade80;
+    --lose: #f87171;
+    --push: #fbbf24;
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    color: var(--text);
+    background: radial-gradient(120% 80% at 50% 0%, #137049 0%, var(--felt) 35%, var(--felt-dark) 75%, var(--felt-edge) 100%) fixed;
+    overflow-x: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  #app { min-height: 100%; display: flex; flex-direction: column; padding: 12px 12px calc(150px + var(--safe-bottom)); }
+
+  /* top bar */
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .title { font-weight: 800; letter-spacing: .5px; font-size: 18px; display: flex; align-items: center; gap: 6px; }
+  .title small { font-weight: 500; color: var(--muted); font-size: 12px; letter-spacing: 0; }
+  .balance {
+    background: rgba(0,0,0,.28); border: 1px solid rgba(230,192,104,.45); color: var(--gold);
+    border-radius: 999px; padding: 6px 12px; font-weight: 700; font-size: 14px; white-space: nowrap;
+  }
+
+  /* dealer */
+  .dealer { margin: 18px auto 6px; text-align: center; }
+  .label { font-size: 12px; text-transform: uppercase; letter-spacing: 2px; color: var(--muted); margin-bottom: 8px; }
+  .total {
+    display: inline-block; min-width: 34px; padding: 2px 9px; margin-left: 6px; border-radius: 999px;
+    background: rgba(0,0,0,.35); color: var(--text); font-weight: 700; font-size: 13px; letter-spacing: 0;
+  }
+  .arc {
+    margin: 14px auto 16px; width: 86%; height: 26px; border-top: 2px solid rgba(230,192,104,.35);
+    border-radius: 50% 50% 0 0 / 100% 100% 0 0; text-align: center; padding-top: 6px;
+    font-size: 10px; letter-spacing: 1px; color: rgba(230,192,104,.7); text-transform: uppercase; white-space: nowrap;
+  }
+
+  /* cards */
+  .hand { display: flex; justify-content: center; min-height: 84px; }
+  .card {
+    width: 58px; height: 82px; border-radius: 8px; background: #fffdf8; color: var(--ink);
+    box-shadow: 0 3px 8px rgba(0,0,0,.35), inset 0 0 0 1px rgba(0,0,0,.08);
+    position: relative; flex: none; margin-left: -18px;
+  }
+  .card:first-child { margin-left: 0; }
+  .card.red { color: var(--red); }
+  .card .r { position: absolute; top: 4px; left: 6px; font-weight: 800; font-size: 17px; line-height: 1; }
+  .card .s1 { position: absolute; top: 22px; left: 6px; font-size: 13px; line-height: 1; }
+  .card .s { position: absolute; inset: 0; display: grid; place-items: center; font-size: 30px; padding-top: 14px; padding-left: 10px; }
+  .card.back {
+    background:
+      repeating-linear-gradient(45deg, rgba(255,255,255,.12) 0 4px, transparent 4px 8px),
+      linear-gradient(135deg, #8b1d2c, #5c0f1b);
+    box-shadow: 0 3px 8px rgba(0,0,0,.35), inset 0 0 0 3px #fffdf8, inset 0 0 0 4px rgba(0,0,0,.15);
+  }
+  .card.new { animation: deal .38s cubic-bezier(.2,.8,.25,1) both; }
+  @keyframes deal { from { transform: translate(0, -120px) rotate(-14deg) scale(.7); opacity: 0; } to { transform: none; opacity: 1; } }
+  .small .card { width: 40px; height: 57px; border-radius: 6px; margin-left: -12px; }
+  .small .card:first-child { margin-left: 0; }
+  .small .card .r { font-size: 13px; top: 3px; left: 4px; }
+  .small .card .s1 { top: 17px; left: 4px; font-size: 10px; }
+  .small .card .s { font-size: 20px; padding-top: 10px; padding-left: 6px; }
+  .small .hand { min-height: 57px; justify-content: flex-start; }
+
+  /* seats */
+  .seats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .seat {
+    position: relative; background: rgba(0,0,0,.22); border: 1px solid rgba(255,255,255,.08);
+    border-radius: 14px; padding: 10px; min-height: 118px; overflow: hidden; transition: border-color .2s, box-shadow .2s;
+  }
+  .seat.me { border-color: rgba(230,192,104,.55); }
+  .seat.turn { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(230,192,104,.35), 0 0 18px rgba(230,192,104,.25); }
+  .seat .name { font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 4px; }
+  .seat .meta { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; gap: 6px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: var(--gold);
+    white-space: nowrap;
+  }
+  .chip::before {
+    content: ""; width: 12px; height: 12px; border-radius: 50%;
+    background: radial-gradient(circle, var(--gold) 0 35%, #7a5a1c 36% 50%, var(--gold) 51%);
+    box-shadow: 0 0 0 1px rgba(0,0,0,.3);
+  }
+  .seat .foot { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; min-height: 22px; gap: 6px; }
+  .badge { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: rgba(0,0,0,.35); white-space: nowrap; }
+  .badge.win { background: rgba(74,222,128,.18); color: var(--win); }
+  .badge.lose { background: rgba(248,113,113,.18); color: var(--lose); }
+  .badge.push { background: rgba(251,191,36,.18); color: var(--push); }
+  .badge.turn { background: var(--gold); color: #2b1f05; }
+  .timer { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--gold); transition: width 1s linear; }
+  .empty { grid-column: 1 / -1; text-align: center; color: var(--muted); padding: 22px 8px; font-size: 14px; }
+
+  /* bottom panel */
+  .panel {
+    position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 12px calc(12px + var(--safe-bottom));
+    background: linear-gradient(to top, rgba(3,22,14,.97) 70%, rgba(3,22,14,0));
+  }
+  .hint { text-align: center; font-size: 13px; color: var(--muted); margin-bottom: 10px; min-height: 18px; }
+  .hint b { color: var(--text); }
+  .row { display: flex; gap: 8px; }
+  .row + .row { margin-top: 8px; }
+  button {
+    flex: 1; border: 0; border-radius: 12px; padding: 14px 8px; font-size: 16px; font-weight: 800; letter-spacing: .3px;
+    color: #2b1f05; background: linear-gradient(180deg, #f2d27f, var(--gold) 55%, var(--gold-dim));
+    box-shadow: 0 3px 0 #7d6025, 0 6px 14px rgba(0,0,0,.3); cursor: pointer; font-family: inherit;
+    transition: transform .06s, filter .2s;
+  }
+  button:active { transform: translateY(2px); box-shadow: 0 1px 0 #7d6025, 0 3px 8px rgba(0,0,0,.3); }
+  button.ghost { background: rgba(255,255,255,.1); color: var(--text); box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); }
+  button.red { background: linear-gradient(180deg, #ef6b6b, #c93b3b 60%, #a52a2a); color: #fff; box-shadow: 0 3px 0 #6e1717, 0 6px 14px rgba(0,0,0,.3); }
+  button:disabled { filter: grayscale(.7) brightness(.7); pointer-events: none; }
+  .bets button { padding: 12px 4px; font-size: 14px; border-radius: 999px; }
+
+  /* result banner */
+  .banner {
+    margin: 4px auto 14px; text-align: center; font-weight: 800; font-size: 20px; padding: 10px 14px; border-radius: 14px;
+    background: rgba(0,0,0,.3); animation: pop .35s ease-out both;
+  }
+  .banner.win { color: var(--win); } .banner.lose { color: var(--lose); } .banner.push { color: var(--push); }
+  @keyframes pop { from { transform: scale(.8); opacity: 0; } to { transform: none; opacity: 1; } }
+
+  /* toast + full-screen notices */
+  #toast {
+    position: fixed; left: 50%; top: 14px; transform: translate(-50%, -140%); max-width: 92%;
+    background: rgba(10,10,12,.92); color: #fff; padding: 10px 16px; border-radius: 12px; font-size: 14px;
+    transition: transform .25s ease, opacity .25s; z-index: 10; text-align: center; box-shadow: 0 6px 20px rgba(0,0,0,.4);
+    opacity: 0; pointer-events: none;
+  }
+  #toast.show { transform: translate(-50%, 0); opacity: 1; }
+  .notice { margin: auto; text-align: center; padding: 40px 20px; color: var(--muted); font-size: 15px; line-height: 1.5; }
+  .notice .big { font-size: 46px; margin-bottom: 10px; }
+  .notice b { color: var(--text); }
+  .spinner {
+    width: 34px; height: 34px; border-radius: 50%; border: 3px solid rgba(255,255,255,.15); border-top-color: var(--gold);
+    animation: spin 1s linear infinite; margin: 0 auto 12px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .live { width: 7px; height: 7px; border-radius: 50%; background: #64748b; display: inline-block; }
+  .live.on { background: var(--win); box-shadow: 0 0 6px var(--win); }
+</style>
+</head>
+<body>
+<div id="app"><div class="notice"><div class="spinner"></div>Сідаємо за стіл…</div></div>
+<div class="panel" id="panel" hidden></div>
+<div id="toast"></div>
+
+<script type="module">
+// ---- settings ----
+const API_URL = "https://ojadoyxeahepycpmjuvf.supabase.co/functions/v1/casino-bot/app";
+const SUPABASE_URL = "https://ojadoyxeahepycpmjuvf.supabase.co";
+// Publishable key: public by design, it only lets the page listen to the table's "something changed" pings.
+const SUPABASE_KEY = "sb_publishable_J56z68XYw4Qn1nuivKO1Dw_zEb2zaEu";
+const SUPABASE_JS = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+
+const tg = window.Telegram?.WebApp;
+const $app = document.getElementById("app");
+const $panel = document.getElementById("panel");
+const $toast = document.getElementById("toast");
+
+let data = null;          // last server answer
+let busy = false;         // an action is in flight
+let pendingRefresh = false;
+let liveOn = false;
+let selectedBet = null;
+const seenCards = new Set(); // cards already on screen, so only new ones get the deal animation
+let lastTableId = null;
+let lastStatus = null;
+
+const fmt = (n) => Number(n).toLocaleString("uk-UA");
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+function haptic(kind) {
+  try {
+    if (!tg?.HapticFeedback) return;
+    if (kind === "tap") tg.HapticFeedback.impactOccurred("light");
+    else if (kind === "deal") tg.HapticFeedback.impactOccurred("medium");
+    else tg.HapticFeedback.notificationOccurred(kind); // success | error | warning
+  } catch {}
+}
+
+let toastTimer;
+function toast(text) {
+  if (!text) return;
+  $toast.textContent = text;
+  $toast.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $toast.classList.remove("show"), 2600);
+}
+
+function notice(icon, html) {
+  $panel.hidden = true;
+  $app.innerHTML = `<div class="notice"><div class="big">${icon}</div>${html}</div>`;
+}
+
+// ---- server ----
+async function call(action = "state", extra = {}) {
+  const res = await fetch(API_URL, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ initData: tg?.initData ?? "", action, ...extra }),
+  });
+  let body = null;
+  try { body = await res.json(); } catch {}
+  if (!body) throw new Error(`HTTP ${res.status}`);
+  return body;
+}
+
+async function refresh() {
+  if (busy) { pendingRefresh = true; return; }
+  try {
+    const r = await call("state");
+    if (!r.ok) return fatal(r);
+    apply(r);
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+async function act(action, extra) {
+  if (busy) return;
+  busy = true;
+  haptic("tap");
+  render(); // shows disabled buttons
+  try {
+    const r = await call(action, extra);
+    if (r.alert) toast(r.alert);
+    if (r.ok) apply(r);
+    else haptic("error");
+  } catch (e) {
+    toast("Немає зв'язку, спробуй ще раз");
+    haptic("error");
+  } finally {
+    busy = false;
+    render();
+    if (pendingRefresh) { pendingRefresh = false; refresh(); }
+  }
+}
+
+function fatal(r) {
+  if (r.error === "no_table") {
+    notice("🃏", "Цей стіл відкривається з групи.<br>Напиши <b>/bj</b> у групі з ботом і натисни <b style='white-space:nowrap'>«🎴 Відкрити стіл»</b> під грою.");
+  } else if (r.error === "auth") {
+    notice("🔒", "Не вдалося перевірити вхід через Telegram.<br>Закрий і відкрий стіл кнопкою з групи ще раз.");
+  } else {
+    notice("⚠️", esc(r.alert || "Щось пішло не так"));
+  }
+}
+
+// ---- live updates: the server pings the table's channel on every change ----
+let liveStarted = false;
+async function startLive(topic) {
+  if (liveStarted) return;
+  liveStarted = true;
+  try {
+    const { createClient } = await import(SUPABASE_JS);
+    const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false } });
+    sb.channel(topic)
+      .on("broadcast", { event: "changed" }, () => refresh())
+      .subscribe((status) => {
+        liveOn = status === "SUBSCRIBED";
+        const dot = document.querySelector(".live");
+        if (dot) dot.classList.toggle("on", liveOn);
+        if (liveOn) refresh(); // catch anything missed while connecting
+      });
+  } catch (e) {
+    console.error("live updates unavailable", e);
+  }
+}
+// Safety net in case a ping is lost.
+setInterval(() => { if (!document.hidden) refresh(); }, 12000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+
+// ---- state → screen ----
+function apply(r) {
+  const prev = data;
+  data = r;
+  startLive(r.topic);
+  const t = r.table;
+  if (t && (t.id !== lastTableId)) { seenCards.clear(); }
+  // haptics on important moments
+  if (t && prev?.table?.id === t.id) {
+    if (prev.table.status !== "playing" && t.status === "playing") haptic("deal");
+    if (prev.table.turnId !== t.turnId && t.turnId === r.me.id) haptic("warning");
+    if (prev.table.status === "playing" && t.status === "finished") {
+      const mine = t.seats.find((s) => s.id === r.me.id);
+      if (mine) haptic(mine.payout > mine.bet ? "success" : mine.payout === mine.bet ? "warning" : "error");
+    }
+  }
+  lastTableId = t?.id ?? null;
+  lastStatus = t?.status ?? null;
+  render();
+}
+
+function cardHtml(c, key) {
+  const isNew = !seenCards.has(key);
+  seenCards.add(key);
+  const cls = isNew ? " new" : "";
+  if (c === "?") return `<div class="card back${cls}"></div>`;
+  const rank = c.slice(0, -1), suit = c.slice(-1);
+  const red = suit === "♥" || suit === "♦";
+  return `<div class="card${red ? " red" : ""}${cls}"><span class="r">${esc(rank)}</span><span class="s1">${suit}</span><span class="s">${suit}</span></div>`;
+}
+function handHtml(cards, prefix) {
+  // A face-down card that turns over is a new card for the animation.
+  return `<div class="hand">${cards.map((c, i) => cardHtml(c, `${prefix}:${i}:${c}`)).join("")}</div>`;
+}
+
+function outcomeClass(s) {
+  if (s.payout == null) return "";
+  if (s.payout > s.bet) return "win";
+  if (s.payout === s.bet) return "push";
+  return "lose";
+}
+const STATUS_LABEL = { stand: "✋ досить", bust: "💥 перебір", blackjack: "⭐ блекджек" };
+
+function seatHtml(s, t, me) {
+  const isMe = s.id === me.id;
+  const isTurn = t.status === "playing" && t.turnId === s.id;
+  let badge = "";
+  if (t.status === "finished") {
+    const net = (s.payout ?? 0) - s.bet;
+    badge = `<span class="badge ${outcomeClass(s)}">${esc(s.outcome ?? "")} ${net > 0 ? "+" : ""}${fmt(net)}</span>`;
+  } else if (isTurn) badge = `<span class="badge turn">хід</span>`;
+  else if (STATUS_LABEL[s.status] && t.status === "playing") badge = `<span class="badge">${STATUS_LABEL[s.status]}</span>`;
+  else if (t.status === "lobby") badge = `<span class="badge">готовий</span>`;
+
+  let timer = "";
+  if (isTurn && t.turnDeadline) {
+    const left = Math.max(0, t.turnDeadline - serverNow());
+    timer = `<div class="timer" data-deadline="${t.turnDeadline}" style="width:${Math.min(100, (left / 600))}%"></div>`;
+  }
+  return `<div class="seat${isMe ? " me" : ""}${isTurn ? " turn" : ""} small">
+    <div class="meta"><span class="name">${isMe ? "🫵 " : ""}${esc(s.name)}</span><span class="chip">${fmt(s.bet)}${s.doubled ? " ×2" : ""}</span></div>
+    ${s.hand.length ? handHtml(s.hand, `s${s.id}`) : `<div class="hand"></div>`}
+    <div class="foot">${s.hand.length ? `<span class="total">${s.total}</span>` : "<span></span>"}${badge}</div>
+    ${timer}
+  </div>`;
+}
+
+let clockSkew = 0;
+const serverNow = () => Date.now() + clockSkew;
+
+function render() {
+  if (!data) return;
+  clockSkew = data.now ? data.now - Date.now() : 0;
+  const { table: t, me } = data;
+  const balance = me.balance == null ? "—" : `${fmt(me.balance)} ₴`;
+  let html = `<div class="top">
+      <div class="title">🃏 Блекджек <span class="live${liveOn ? " on" : ""}" title="живе оновлення"></span></div>
+      <div class="balance">💰 ${balance}</div>
+    </div>`;
+
+  if (!t) {
+    html += `<div class="notice"><div class="big">🎩</div>У цій групі ще немає столу.<br>Обери ставку й відкрий перший!</div>`;
+  } else {
+    const mine = t.seats.find((s) => s.id === me.id);
+    if (t.status === "finished" && mine) {
+      const net = (mine.payout ?? 0) - mine.bet;
+      const cls = outcomeClass(mine);
+      const text = cls === "win" ? `Виграш +${fmt(net)} ₴ 🎉` : cls === "push" ? "Нічия, ставку повернуто" : `Програш ${fmt(net)} ₴`;
+      html += `<div class="banner ${cls}">${text}</div>`;
+    }
+    html += `<div class="dealer">
+        <div class="label">Дилер${t.dealer.length ? `<span class="total">${t.dealerTotal}${t.dealer.includes("?") ? "+?" : t.dealerTotal > 21 ? " · перебір" : ""}</span>` : ""}</div>
+        ${t.dealer.length ? handHtml(t.dealer, `d${t.id}`) : `<div class="hand" style="align-items:center;color:var(--muted);font-size:13px">чекає на роздачу</div>`}
+      </div>
+      <div class="arc">блекджек 3:2 · дилер стоїть на 17</div>
+      <div class="seats">${t.seats.length ? t.seats.map((s) => seatHtml(s, t, me)).join("") : `<div class="empty">За столом поки нікого. Обери ставку й сідай!</div>`}</div>`;
+  }
+  $app.innerHTML = html;
+  renderPanel();
+}
+
+function betButtons(action) {
+  const opts = data.betOptions ?? [500, 1000, 5000, 10000];
+  return `<div class="row bets">${opts.map((b) => `<button data-act="${action}" data-bet="${b}" ${busy ? "disabled" : ""}>${fmt(b)} ₴</button>`).join("")}</div>`;
+}
+
+function renderPanel() {
+  const { table: t, me } = data;
+  const dis = busy ? "disabled" : "";
+  let hint = "", rows = "";
+  const mine = t?.seats.find((s) => s.id === me.id);
+  const noMoney = me.balance == null || me.balance < (data.betOptions?.[0] ?? 500);
+
+  if (!t || t.status === "finished") {
+    hint = noMoney ? "Замало грошей: напиши <b>/deposit</b> або <b>бонус</b> у групі" : "Нова роздача: обери ставку";
+    rows = betButtons("new");
+  } else if (t.status === "lobby") {
+    const host = t.seats.find((s) => s.id === t.hostId);
+    if (!mine) {
+      if (t.seats.length >= (data.maxSeats ?? 6)) { hint = "Стіл заповнений, дочекайся наступної роздачі"; }
+      else {
+        hint = noMoney ? "Замало грошей: напиши <b>/deposit</b> або <b>бонус</b> у групі" : "Сідай за стіл: обери ставку";
+        rows = betButtons("join");
+      }
+    } else {
+      const iAmHost = t.hostId === me.id;
+      hint = iAmHost ? "Коли всі сядуть, тисни «Роздати»" : `Чекаємо, поки <b>${esc(host?.name ?? "господар столу")}</b> роздасть карти`;
+      rows = `<div class="row"><button class="ghost" data-act="leave" ${dis}>🚪 Встати</button>${iAmHost ? `<button data-act="deal" ${dis}>▶️ Роздати</button>` : ""}</div>`;
+    }
+  } else if (t.status === "playing") {
+    const cur = t.seats.find((s) => s.id === t.turnId);
+    if (cur && cur.id === me.id) {
+      hint = `Твій хід · <b data-left="${t.turnDeadline}">${secondsLeft(t.turnDeadline)}</b> с`;
+      const canDouble = cur.hand.length === 2 && (me.balance ?? 0) >= cur.bet;
+      rows = `<div class="row"><button data-act="hit" ${dis}>➕ Ще</button><button class="red" data-act="stand" ${dis}>✋ Досить</button></div>` +
+        (canDouble ? `<div class="row"><button class="ghost" data-act="double" ${dis}>✖️2 Подвоїти</button></div>` : "");
+    } else if (cur) {
+      hint = `Ходить <b>${esc(cur.name)}</b> · <span data-left="${t.turnDeadline}">${secondsLeft(t.turnDeadline)}</span> с`;
+    } else {
+      hint = "Дилер добирає карти…";
+    }
+    if (!mine) hint += "<br>Ти дивишся цю роздачу, сядеш у наступну";
+  }
+
+  $panel.hidden = false;
+  $panel.innerHTML = `<div class="hint">${hint}</div>${rows}`;
+}
+
+function secondsLeft(deadline) {
+  return deadline ? Math.max(0, Math.ceil((deadline - serverNow()) / 1000)) : "";
+}
+
+// Tick the turn timers once a second; ask the server again when a turn runs out (the bot auto-stands).
+setInterval(() => {
+  document.querySelectorAll("[data-left]").forEach((el) => { el.textContent = secondsLeft(Number(el.dataset.left)); });
+  document.querySelectorAll(".timer").forEach((el) => {
+    const left = Math.max(0, Number(el.dataset.deadline) - serverNow());
+    el.style.width = `${Math.min(100, left / 600)}%`;
+  });
+  const d = data?.table?.turnDeadline;
+  if (d && serverNow() > d + 1500 && serverNow() < d + 2600) refresh();
+}, 1000);
+
+$panel.addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-act]");
+  if (!b) return;
+  const action = b.dataset.act;
+  const bet = b.dataset.bet ? Number(b.dataset.bet) : undefined;
+  act(action, bet ? { bet } : {});
+});
+
+// ---- start ----
+if (!tg || !tg.initData) {
+  notice("🃏", "Цей стіл працює всередині Telegram.<br>Напиши <b>/bj</b> у групі з ботом і натисни <b style='white-space:nowrap'>«🎴 Відкрити стіл»</b>.");
+} else {
+  tg.ready();
+  tg.expand();
+  try { tg.setHeaderColor("#0d5a3a"); tg.setBackgroundColor("#073824"); } catch {}
+  try { tg.disableVerticalSwipes?.(); } catch {}
+  refresh();
+}
+</script>
+</body>
+</html>

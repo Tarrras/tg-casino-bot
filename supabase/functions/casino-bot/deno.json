@@ -1,0 +1,6 @@
+{
+  "imports": {
+    "grammy": "npm:grammy@1.38.1",
+    "postgres": "npm:postgres@3.4.5"
+  }
+}
