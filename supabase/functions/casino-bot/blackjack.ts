@@ -283,53 +283,60 @@ async function finish(tx: Tx, t: Table): Promise<Table> {
 const esc = (s: string) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!);
 // Emoji presentation (U+FE0F) makes suits coloured: red ♥️♦️, black ♠️♣️, instead of a white glyph.
 const cardText = (c: string) => (c === "?" ? "❓" : `${c.slice(0, -1)}${c.slice(-1)}\uFE0F`);
-const cardsText = (h: string[]) => h.map(cardText).join("  ");
+const cardsText = (h: string[]) => h.map(cardText).join(" ");
 
-/** `appLink`: Mini App link for this chat; adds an "open table" button under the table. */
+/**
+ * The table message in the chat: kept short, with the Mini App button on top when `appLink` is given.
+ * The chat buttons still work for anyone who prefers to play right here.
+ */
 export function render(t: Table, appLink?: string): { text: string; keyboard: InlineKeyboard } {
   const st = t.state;
   const kb = new InlineKeyboard();
-  const appButton = () => { if (appLink) kb.row().url("🎴 Відкрити стіл", appLink); };
-  const lines: string[] = ["🃏 <b>Блекджек</b>"];
+  if (appLink) kb.url("🎴 Відкрити стіл", appLink).row();
+  const appHint = appLink ? "\n🎴 Зручніше грати в Mini App: кнопка нижче" : "";
 
   if (t.status === "lobby") {
-    lines.push("", "Сідайте за стіл: оберіть ставку. Коли всі готові, той, хто відкрив стіл, тисне «Роздати».");
-    lines.push("", st.seats.length ? "<b>За столом:</b>" : "<i>Поки нікого немає</i>");
-    for (const s of st.seats) lines.push(`👤 ${esc(s.name)} — ${s.bet} ₴`);
+    const seated = st.seats.length
+      ? st.seats.map((s) => `${esc(s.name)} (${s.bet} ₴)`).join(", ")
+      : "поки нікого";
+    const lines = [
+      "🃏 <b>Блекджек</b> · стіл відкрито",
+      `👥 ${seated}`,
+      "Обери ставку, щоб сісти. Роздає той, хто відкрив стіл." + appHint,
+    ];
     for (const b of BET_OPTIONS) kb.text(`${b} ₴`, `bj:join:${t.id}:${b}`);
-    kb.row().text("🚪 Встати", `bj:leave:${t.id}`).text("▶️ Роздати", `bj:deal:${t.id}`);
-    appButton();
+    kb.row().text("▶️ Роздати", `bj:deal:${t.id}`).text("🚪 Встати", `bj:leave:${t.id}`);
     return { text: lines.join("\n"), keyboard: kb };
   }
 
   const done = t.status === "finished";
   const dealerShown = done ? st.dealer : [st.dealer[0], "?"];
-  const dealerVal = done ? ` = <b>${handValue(st.dealer).total}</b>` : ` = <b>${handValue([st.dealer[0]]).total}</b> + ?`;
-  lines.push("", `🎩 Дилер: ${cardsText(dealerShown)}${dealerVal}`, "");
+  const dealerVal = done ? handValue(st.dealer).total : `${handValue([st.dealer[0]]).total}+?`;
+  const lines = [
+    done ? "🃏 <b>Блекджек</b> · підсумок" : "🃏 <b>Блекджек</b>",
+    `🎩 ${cardsText(dealerShown)} (${dealerVal})`,
+  ];
 
   st.seats.forEach((s, i) => {
     const v = handValue(s.hand).total;
-    const turn = !done && i === st.turn ? " 👈 <b>хід</b>" : "";
-    const dbl = s.doubled ? " ×2" : "";
     let tail = "";
     if (done) {
       const net = (s.payout ?? 0) - s.bet;
-      tail = ` — ${s.outcome} (${net > 0 ? "+" : ""}${net})`;
-    } else if (s.status === "bust") tail = " 💥";
+      tail = ` ${net > 0 ? "✅ +" : net < 0 ? "❌ " : "➖ "}${net}`;
+    } else if (i === st.turn) tail = " 👈";
+    else if (s.status === "bust") tail = " 💥";
     else if (s.status === "blackjack") tail = " ⭐";
     else if (s.status === "stand") tail = " ✋";
-    lines.push(`👤 <b>${esc(s.name)}</b> · ${s.bet} ₴${dbl}${turn}\n      ${cardsText(s.hand)} = <b>${v}</b>${tail}`);
+    lines.push(`${esc(s.name)}${s.doubled ? " ×2" : ""}: ${cardsText(s.hand)} (${v})${tail}`);
   });
 
   if (!done) {
     const cur = st.seats[st.turn];
+    if (cur) lines.push(`⏱ Хід: <b>${esc(cur.name)}</b> (${TURN_TIMEOUT_SEC} с на хід)` + appHint);
     kb.text("➕ Ще", `bj:hit:${t.id}`).text("✋ Досить", `bj:stand:${t.id}`);
-    if (cur && cur.hand.length === 2) kb.text("✖️2 Подвоїти", `bj:double:${t.id}`);
-    const cur2 = st.seats[st.turn];
-    if (cur2) lines.push("", `⏱ Ходить <b>${esc(cur2.name)}</b>. Кнопки тисне лише цей гравець; без ходу ${TURN_TIMEOUT_SEC} с — автоматично «Досить».`);
+    if (cur && cur.hand.length === 2) kb.text("✖️2", `bj:double:${t.id}`);
   } else {
     kb.text("🔁 Новий стіл", `bj:new`);
   }
-  appButton();
   return { text: lines.join("\n"), keyboard: kb };
 }
