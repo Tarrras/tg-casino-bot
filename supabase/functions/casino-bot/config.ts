@@ -16,8 +16,8 @@ export const config = {
   miniApp: {
     // The bot's Main Mini App (BotFather → Bot Settings → Configure Mini App).
     link: "https://t.me/casino_pivnoy_dep_bot",
-    // Shows the "Відкрити стіл" button under group tables. Turn on once the Mini App is set up in BotFather.
-    enabled: false,
+    // Shows the "Відкрити стіл" button under group tables. Needs the Main Mini App URL set in BotFather (done 2026-12-17).
+    enabled: true,
   },
 };
 
