@@ -74,7 +74,7 @@ function safeTable(t: bj.Table) {
   };
 }
 
-async function isGroupMember(bot: Bot, chatId: number, userId: number): Promise<boolean> {
+export async function isGroupMember(bot: Bot, chatId: number, userId: number): Promise<boolean> {
   try {
     const m = await bot.api.getChatMember(chatId, userId);
     return ["creator", "administrator", "member"].includes(m.status) || (m.status === "restricted" && m.is_member);

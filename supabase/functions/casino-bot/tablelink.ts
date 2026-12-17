@@ -28,3 +28,19 @@ export async function parseTableParam(param: string | undefined): Promise<number
   if (!Number.isSafeInteger(chatId)) return null;
   return (await sign(chatId)) === m[2] ? chatId : null;
 }
+
+// Poker uses its own prefix and signature: p<chatId>_<16 hex>. The Mini App page sends poker
+// links to poker.html; the signature differs from the blackjack one so links can't be swapped.
+const signPoker = async (chatId: number) => (await hmacHex(config.botToken, `poker:${chatId}`)).slice(0, 16);
+
+export async function pokerLink(chatId: number): Promise<string> {
+  return `${config.miniApp.link}?startapp=p${chatId}_${await signPoker(chatId)}`;
+}
+
+export async function parsePokerParam(param: string | undefined): Promise<number | null> {
+  const m = /^p(-?\d{1,20})_([0-9a-f]{16})$/.exec(param ?? "");
+  if (!m) return null;
+  const chatId = Number(m[1]);
+  if (!Number.isSafeInteger(chatId)) return null;
+  return (await signPoker(chatId)) === m[2] ? chatId : null;
+}
