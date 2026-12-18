@@ -1,7 +1,7 @@
 import { sql } from "./db.ts";
 import { credit, debit, recordRound } from "./wallet.ts";
 
-// 🚀 Crash: one round at a time per group. Everybody bets during BETTING_SEC, then the multiplier
+// ✈️ Літачок (a crash game): one round at a time per group. Everybody bets during BETTING_SEC, then the multiplier
 // grows from ×1.00 until the round's crash point. Whoever cashes out before it multiplies the bet.
 //
 // Fair play: the crash point comes from a random seed made with crypto randomness when the round
@@ -62,7 +62,11 @@ export interface CrashBet {
   auto: number | null;   // auto cash-out target, hundredths
   out: number | null;    // multiplier the player cashed out at, hundredths
   payout: number;        // money paid back (stake included)
+  slot?: number;         // 0 or 1: a player may hold two independent bets in a round (missing = 0)
 }
+
+export const SLOTS = 2;
+const slotOf = (b: CrashBet) => b.slot ?? 0;
 
 export interface Round {
   id: number; chat_id: number; message_id: number | null; created_by: number;
@@ -141,23 +145,23 @@ export async function setMessage(id: number, messageId: number) {
 
 export type ActResult = { alert: string; round?: Round; due?: boolean; ok?: boolean };
 
-/** Adds `amount` to the player's bet (one bet per player per round). `auto` sets or clears the auto cash-out. */
+/** Adds `amount` to the player's bet in `slot` (up to two bets per player per round). `auto` sets or clears its auto cash-out. */
 export function placeBet(
-  id: number, user: { id: number; name: string }, amount: number, auto?: number | null,
+  id: number, user: { id: number; name: string }, amount: number, auto?: number | null, slot = 0,
 ): Promise<ActResult> {
   return sql.begin(async (tx) => {
     const [row] = await tx`select * from casino.crash_rounds where id = ${id} for update`;
     if (!row) return { alert: "Раунд не знайдено" };
     const r = parse(row);
-    if (phaseOf(r) !== "betting") return { alert: "Ставки закрито, ракета вже летить", due: r.status === "betting" };
-    const mine = r.bets.find((b) => b.id === user.id);
+    if (phaseOf(r) !== "betting") return { alert: "Ставки закрито, літачок уже в небі", due: r.status === "betting" };
+    const mine = r.bets.find((b) => b.id === user.id && slotOf(b) === slot);
     if ((mine?.amount ?? 0) + amount > BET_MAX) return { alert: `Ставка в раунді до ${BET_MAX.toLocaleString("uk-UA")} ₴` };
     if ((await debit(tx, user.id, amount)) === null) return { alert: "Недостатньо коштів. Ще не брав депозит? /deposit" };
     if (mine) {
       mine.amount += amount;
       if (auto !== undefined) mine.auto = auto;
     } else {
-      r.bets.push({ id: user.id, name: user.name, amount, auto: auto ?? null, out: null, payout: 0 });
+      r.bets.push({ id: user.id, name: user.name, amount, auto: auto ?? null, out: null, payout: 0, slot });
     }
     const [upd] = await tx`
       update casino.crash_rounds set bets = ${tx.json(r.bets as never)}, updated_at = now() where id = ${id} returning *`;
@@ -168,13 +172,13 @@ export function placeBet(
 }
 
 /** Changes only the auto cash-out of an existing bet, while betting is open. */
-export function setAuto(id: number, userId: number, auto: number | null): Promise<ActResult> {
+export function setAuto(id: number, userId: number, auto: number | null, slot = 0): Promise<ActResult> {
   return sql.begin(async (tx) => {
     const [row] = await tx`select * from casino.crash_rounds where id = ${id} for update`;
     if (!row) return { alert: "Раунд не знайдено" };
     const r = parse(row);
-    if (phaseOf(r) !== "betting") return { alert: "Ракета вже летить" };
-    const mine = r.bets.find((b) => b.id === userId);
+    if (phaseOf(r) !== "betting") return { alert: "Літачок уже в небі" };
+    const mine = r.bets.find((b) => b.id === userId && slotOf(b) === slot);
     if (!mine) return { alert: "Спершу зроби ставку" };
     mine.auto = auto;
     const [upd] = await tx`
@@ -183,32 +187,34 @@ export function setAuto(id: number, userId: number, auto: number | null): Promis
   }) as Promise<ActResult>;
 }
 
-/** Cashes the player out at the multiplier of this very moment (server time). */
-export function cashOut(id: number, userId: number): Promise<ActResult> {
+/** Cashes the player's bet in `slot` (or all their bets, from the chat button) out at the multiplier of this very moment (server time). */
+export function cashOut(id: number, userId: number, slot?: number): Promise<ActResult> {
   return sql.begin(async (tx) => {
     const [row] = await tx`select * from casino.crash_rounds where id = ${id} for update`;
     if (!row) return { alert: "Раунд не знайдено" };
     const r = parse(row);
     const now = Date.now();
     const phase = phaseOf(r, now);
-    if (phase === "betting") return { alert: "Ракета ще не злетіла" };
-    if (phase !== "flying") return { alert: `💥 Запізно, вибух на ${fmtX(r.crash_cents)}`, due: r.status !== "crashed" && r.status !== "cancelled" };
-    const mine = r.bets.find((b) => b.id === userId);
-    if (!mine) return { alert: "Ти не ставив у цьому раунді" };
+    if (phase === "betting") return { alert: "Літачок ще не злетів" };
+    if (phase !== "flying") return { alert: `✈️💨 Запізно, літачок полетів на ${fmtX(r.crash_cents)}`, due: r.status !== "crashed" && r.status !== "cancelled" };
+    const mine = r.bets.filter((b) => b.id === userId && (slot === undefined || slotOf(b) === slot));
+    if (!mine.length) return { alert: "Ти не ставив у цьому раунді" };
     const cur = centsAt(now - r.starts_at.getTime());
-    if (cur >= r.crash_cents) return { alert: `💥 Запізно, вибух на ${fmtX(r.crash_cents)}`, due: true };
-    const already = effectiveOut(mine, cur);
-    if (mine.out != null) return { alert: `Ти вже забрав на ${fmtX(mine.out)}` };
-    mine.out = already ?? cur; // an auto target that was passed pays at the target
-    mine.payout = Math.floor((mine.amount * mine.out) / 100);
-    await credit(tx, userId, mine.payout);
+    if (cur >= r.crash_cents) return { alert: `✈️💨 Запізно, літачок полетів на ${fmtX(r.crash_cents)}`, due: true };
+    const open = mine.filter((b) => b.out == null);
+    if (!open.length) return { alert: `Ти вже забрав на ${fmtX(mine[0].out!)}` };
+    let paid = 0, staked = 0;
+    for (const b of open) {
+      b.out = effectiveOut(b, cur) ?? cur; // an auto target that was passed pays at the target
+      b.payout = Math.floor((b.amount * b.out) / 100);
+      paid += b.payout;
+      staked += b.amount;
+    }
+    await credit(tx, userId, paid);
     const [upd] = await tx`
       update casino.crash_rounds set bets = ${tx.json(r.bets as never)}, updated_at = now() where id = ${id} returning *`;
-    return {
-      ok: true,
-      alert: `✅ Забрав на ${fmtX(mine.out)}: +${(mine.payout - mine.amount).toLocaleString("uk-UA")} ₴`,
-      round: parse(upd),
-    };
+    const xs = open.map((b) => fmtX(b.out!)).join(" і ");
+    return { ok: true, alert: `✅ Забрав на ${xs}: +${(paid - staked).toLocaleString("uk-UA")} ₴`, round: parse(upd) };
   }) as Promise<ActResult>;
 }
 
