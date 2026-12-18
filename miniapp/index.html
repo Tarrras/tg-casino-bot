@@ -169,9 +169,9 @@
   .live.on { background: var(--win); box-shadow: 0 0 6px var(--win); }
 
   /* games menu */
-  .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 10px 0 4px; }
+  .tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin: 10px 0 4px; }
   .tab {
-    padding: 8px 2px; border-radius: 12px; font-size: 12px; font-weight: 700; text-align: center; color: var(--muted);
+    padding: 8px 1px; border-radius: 12px; font-size: 11px; font-weight: 700; text-align: center; color: var(--muted);
     background: rgba(0,0,0,.22); border: 1px solid rgba(255,255,255,.08); cursor: pointer; white-space: nowrap;
   }
   .tab .ico { display: block; font-size: 20px; line-height: 1.1; margin-bottom: 2px; }
@@ -212,7 +212,7 @@
   .result.win { color: var(--win); animation: pop .35s ease-out both; }
   .result.lose { color: var(--muted); font-size: 16px; }
   .chips { display: flex; gap: 6px; }
-  .chips button { padding: 10px 2px; font-size: 13px; border-radius: 999px; }
+  .chips button { padding: 10px 2px; font-size: 13px; border-radius: 999px; white-space: nowrap; }
   .chips button.sel { box-shadow: 0 0 0 2px #fff, 0 3px 0 #7d6025; }
   .chips button:not(.sel) { background: rgba(255,255,255,.1); color: var(--text); box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); }
 
@@ -256,6 +256,33 @@
   .betlist { margin-top: 12px; font-size: 13px; color: var(--muted); line-height: 1.6; }
   .betlist b { color: var(--text); }
   .betlist .w { color: var(--win); } .betlist .l { color: var(--lose); }
+  /* daily group jackpot */
+  .jackpot {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0 2px; padding: 7px 12px;
+    border-radius: 12px; font-size: 13px; font-weight: 700; cursor: pointer;
+    background: linear-gradient(90deg, rgba(124,58,237,.45), rgba(230,192,104,.28)); border: 1px solid rgba(230,192,104,.35);
+  }
+  .jackpot b { color: var(--gold); font-size: 15px; }
+  .jackpot span:last-child { color: var(--muted); font-weight: 600; font-size: 12px; }
+
+  /* crash */
+  .cr-hist { display: flex; gap: 5px; overflow: hidden; margin: 10px 0 8px; min-height: 22px; }
+  .cr-hist span { flex: none; padding: 2px 7px; border-radius: 999px; font-size: 12px; font-weight: 800; background: rgba(0,0,0,.3); }
+  .cr-hist .lo { color: var(--lose); } .cr-hist .mid { color: var(--win); } .cr-hist .hi { color: var(--gold); }
+  .cr-stage {
+    position: relative; height: 200px; border-radius: 16px; overflow: hidden; flex: none;
+    background: radial-gradient(120% 100% at 0% 100%, rgba(230,192,104,.12), transparent 60%), linear-gradient(180deg, #0b1d2e, #06121d);
+    border: 1px solid rgba(255,255,255,.1); box-shadow: inset 0 0 30px rgba(0,0,0,.5);
+  }
+  .cr-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .cr-mult {
+    position: absolute; left: 0; right: 0; top: 46px; text-align: center; font-size: 48px; font-weight: 900;
+    font-variant-numeric: tabular-nums; text-shadow: 0 2px 14px rgba(0,0,0,.6);
+  }
+  .cr-mult.fly { color: #fff; } .cr-mult.boom { color: var(--lose); animation: pop .35s ease-out both; } .cr-mult.wait { color: var(--muted); font-size: 34px; }
+  .cr-sub { position: absolute; left: 0; right: 0; top: 108px; text-align: center; color: var(--muted); font-size: 14px; font-weight: 700; }
+  .cr-fair { margin-top: 10px; font-size: 11px; color: var(--muted); word-break: break-all; opacity: .8; }
+  button.cashout { font-size: 18px; padding: 16px 6px; background: linear-gradient(180deg, #6ee7a0, #22a35a 60%, #157a40); color: #062814; }
   .section { margin-top: 14px; font-size: 11px; text-transform: uppercase; letter-spacing: 2px; color: var(--muted); }
 </style>
 </head>
@@ -287,10 +314,11 @@ const TABS = [
   { id: "bj", ico: "🃏", name: "Блекджек" },
   { id: "sl", ico: "🎰", name: "Слоти" },
   { id: "rl", ico: "🎡", name: "Рулетка" },
+  { id: "cr", ico: "🚀", name: "Crash" },
   { id: "pk", ico: "♠️", name: "Покер" },
 ];
 const startParam = String(tg?.initDataUnsafe?.start_param ?? "");
-const linkGame = (/_(bj|sl|rl)$/.exec(startParam) || [])[1];
+const linkGame = (/_(bj|sl|rl|cr)$/.exec(startParam) || [])[1];
 const hasGroupLink = /^[tp]-?\d/.test(startParam);
 let tab = sessionStorage.getItem("tab") || linkGame || (hasGroupLink ? "bj" : "sl");
 if (!TABS.some((t) => t.id === tab && t.id !== "pk")) tab = "bj";
@@ -304,7 +332,8 @@ let liveOn = false;
 let holdBalance = null;   // balance shown while a spin is still animating
 let clockSkew = 0;
 const serverNow = () => Date.now() + clockSkew;
-const state = { bj: null, sl: null, rl: null };
+const state = { bj: null, sl: null, rl: null, cr: null };
+let jackpot = null;       // the group's daily jackpot { pool, nextDrawAt, players, last }
 
 function haptic(kind) {
   try {
@@ -351,6 +380,8 @@ function absorb(game, r) {
   if (game === "bj" && r.ok) applyBj(r);
   if (game === "sl" && r.slots) state.sl = { ...(state.sl || {}), info: r.slots };
   if (game === "rl" && r.ok) state.rl = r;
+  if (game === "cr" && r.crash !== undefined) absorbCrash(r);
+  if (r.jackpot !== undefined) jackpot = r.jackpot;
 }
 
 async function refresh(game = tab) {
@@ -430,10 +461,15 @@ function renderHead() {
         <div class="balance">💰 ${balance}</div>
       </div>
     </div>
-    <div class="tabs">${TABS.map((t) => `<div class="tab${t.id === tab ? " on" : ""}${t.id !== "sl" && !group ? " off" : ""}" data-tab="${t.id}"><span class="ico">${t.ico}</span>${t.name}</div>`).join("")}</div>`;
+    <div class="tabs">${TABS.map((t) => `<div class="tab${t.id === tab ? " on" : ""}${t.id !== "sl" && !group ? " off" : ""}" data-tab="${t.id}"><span class="ico">${t.ico}</span>${t.name}</div>`).join("")}</div>
+    ${jackpot ? `<div class="jackpot" data-jp><span>💎 Джекпот групи</span><b>${fmt(jackpot.pool)} ₴</b><span>розіграш о ${new Date(jackpot.nextDrawAt).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" })}</span></div>` : ""}`;
 }
 
 $head.addEventListener("click", async (e) => {
+  if (e.target.closest("[data-jp]") && jackpot) {
+    toast(`1% кожної ставки в групі йде в банк. Щодня його отримує випадковий гравець, що грав з минулого розіграшу. Зараз у розіграші: ${jackpot.players}`);
+    return;
+  }
   const w = e.target.closest("[data-wallet]");
   if (w) { await act("wallet", w.dataset.wallet); return; }
   const t = e.target.closest("[data-tab]");
@@ -455,9 +491,11 @@ function render() {
   if (!me && tab !== "sl" && !state[tab]) return; // first answer not here yet
   renderHead();
   if (tab !== "rl") stopWheelLoop();
+  if (tab !== "cr") stopCrashLoop();
   if (tab === "bj") renderBj();
   else if (tab === "sl") renderSlots();
   else if (tab === "rl") renderRoulette();
+  else if (tab === "cr") renderCrash();
 }
 
 function noGroup(icon, cmd) {
@@ -858,6 +896,200 @@ function renderRoulette() {
   $panel.innerHTML = `<div class="hint">${hint}</div>${rows}`;
 }
 
+
+// =====================================================================
+// 🚀 Crash: the group's round. The server fixes the crash point before bets (only its hash is
+// shown) and decides every cash-out by its own clock; the page only draws the flight.
+// =====================================================================
+const AUTOS = [0, 150, 200, 300, 500, 1000];
+let crBet = Number(sessionStorage.getItem("crBet")) || 500;
+let crAuto = Number(sessionStorage.getItem("crAuto") || 0);
+let crLoop = null;
+let crPanelKey = "";
+let crLastResult = null;
+const fx = (c) => `×${(c / 100).toFixed(2)}`;
+const crGrowth = () => state.cr?.growth ?? 0.00007;
+
+function absorbCrash(r) {
+  const prev = state.cr?.crash;
+  state.cr = r;
+  const cur = r.crash;
+  if (cur && cur.status === "crashed" && crLastResult !== cur.id && prev?.id === cur.id && prev.status !== "crashed") {
+    const mine = cur.bets.find((b) => b.id === me?.id);
+    if (mine) haptic(mine.out ? "success" : "error");
+  }
+  if (cur?.status === "crashed") crLastResult = cur.id;
+}
+
+/** The phase as the clock says now (the server confirms a moment later). */
+function crPhase(r) {
+  if (!r) return null;
+  if (r.status === "betting" && serverNow() >= r.startsAt) return r.bets.length ? "flying" : "betting";
+  return r.status;
+}
+function crMult(r, ph) {
+  if (!r || ph === "betting" || ph === "cancelled") return 100;
+  if (ph === "crashed") return r.crash ?? 100;
+  return Math.max(100, Math.floor(100 * Math.exp(crGrowth() * (serverNow() - r.startsAt))));
+}
+function myCrashBet(r) { return r?.bets.find((b) => b.id === me?.id) ?? null; }
+function myOut(b, m, ph) {
+  if (!b) return null;
+  if (b.out != null) return b.out;
+  if (ph === "flying" && b.auto && m >= b.auto) return b.auto;
+  return null;
+}
+
+function drawCrash(r, ph, m) {
+  const c = document.getElementById("cr-canvas");
+  if (!c) return;
+  const dpr = window.devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+  if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+  const g = c.getContext("2d");
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
+  g.strokeStyle = "rgba(255,255,255,.06)"; g.lineWidth = 1;
+  for (let i = 1; i < 4; i++) { g.beginPath(); g.moveTo(0, (h * i) / 4); g.lineTo(w, (h * i) / 4); g.stroke(); }
+  if (!r || (ph !== "flying" && ph !== "crashed")) return;
+  const k = crGrowth();
+  const tEnd = Math.max(0, Math.log(m / 100) / k);
+  const tMax = Math.max(8000, tEnd * 1.12), mMax = Math.max(2, (m / 100) * 1.18);
+  const X = (t) => 14 + ((w - 40) * t) / tMax;
+  const Y = (v) => h - 16 - ((h - 40) * (v - 1)) / (mMax - 1);
+  const pts = [];
+  for (let i = 0; i <= 60; i++) { const t = (tEnd * i) / 60; pts.push([X(t), Y(Math.exp(k * t))]); }
+  const boom = ph === "crashed";
+  const grad = g.createLinearGradient(0, h, 0, 0);
+  grad.addColorStop(0, boom ? "rgba(248,113,113,0)" : "rgba(230,192,104,0)");
+  grad.addColorStop(1, boom ? "rgba(248,113,113,.35)" : "rgba(230,192,104,.35)");
+  g.beginPath(); g.moveTo(pts[0][0], h - 16);
+  for (const [x, y] of pts) g.lineTo(x, y);
+  g.lineTo(pts[pts.length - 1][0], h - 16); g.closePath(); g.fillStyle = grad; g.fill();
+  g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+  g.strokeStyle = boom ? "#f87171" : "#e6c068"; g.lineWidth = 3; g.lineCap = "round"; g.stroke();
+  const [tx, ty] = pts[pts.length - 1];
+  g.font = "24px serif"; g.textAlign = "center"; g.textBaseline = "middle";
+  g.fillText(boom ? "💥" : "🚀", tx, ty - 4);
+}
+
+function crFrame() {
+  const r = state.cr?.crash;
+  const ph = crPhase(r);
+  const m = crMult(r, ph);
+  const $m = document.getElementById("cr-mult"), $s = document.getElementById("cr-sub");
+  if ($m) {
+    if (!r || ph === "cancelled") { $m.className = "cr-mult wait"; $m.textContent = "🚀"; }
+    else if (ph === "betting") { $m.className = "cr-mult wait"; $m.textContent = `Старт через ${secondsLeft(r.startsAt)} с`; }
+    else if (ph === "crashed") { $m.className = "cr-mult boom"; $m.textContent = fx(m); }
+    else { $m.className = "cr-mult fly"; $m.textContent = fx(m); }
+  }
+  if ($s) {
+    $s.textContent = !r ? "Ще не було жодного раунду"
+      : ph === "betting" ? (r.bets.length ? `Ставок: ${r.bets.length}` : "Роби ставку, ракета скоро злетить")
+      : ph === "flying" ? "Летимо! Забирай до вибуху"
+      : ph === "cancelled" ? "Раунд скасовано: ніхто не поставив"
+      : "Вибух!";
+  }
+  drawCrash(r, ph, m);
+  const mine = myCrashBet(r);
+  const amt = document.getElementById("cr-cash-amt");
+  if (amt && mine) amt.textContent = fmt(Math.floor((mine.amount * m) / 100));
+  // the panel changes shape when the phase changes or an auto cash-out triggers
+  const key = `${r?.id}:${ph}:${myOut(mine, m, ph) ?? ""}`;
+  if (key !== crPanelKey) renderCrashPanel();
+}
+
+function startCrashLoop() {
+  if (crLoop) return;
+  const tick = () => { crFrame(); crLoop = requestAnimationFrame(tick); };
+  crLoop = requestAnimationFrame(tick);
+}
+function stopCrashLoop() { if (crLoop) cancelAnimationFrame(crLoop); crLoop = null; }
+
+function renderCrash() {
+  if (!group) return noGroup("🚀", "/crash");
+  if ($view.dataset.view !== "cr") {
+    $view.dataset.view = "cr";
+    $view.innerHTML = `<div class="cr-hist" id="cr-hist"></div>
+      <div class="cr-stage"><canvas id="cr-canvas"></canvas><div class="cr-mult wait" id="cr-mult">🚀</div><div class="cr-sub" id="cr-sub"></div></div>
+      <div class="betlist" id="cr-bets"></div>
+      <div class="cr-fair" id="cr-fair"></div>`;
+    crPanelKey = "";
+  }
+  const data = state.cr;
+  const r = data?.crash;
+  const ph = crPhase(r);
+  const m = crMult(r, ph);
+  document.getElementById("cr-hist").innerHTML = (data?.history ?? [])
+    .map((c) => `<span class="${c < 200 ? "lo" : c < 1000 ? "mid" : "hi"}">${fx(c)}</span>`).join("");
+
+  let list = "";
+  if (r?.bets.length) {
+    list = `<div class="section">Ставки</div>` + r.bets.map((b) => {
+      const out = b.id === me?.id ? myOut(b, m, ph) : b.out;
+      let tail = "";
+      if (out != null) tail = ` <span class="w">✅ ${fx(out)} +${fmt(Math.floor((b.amount * out) / 100) - b.amount)}</span>`;
+      else if (ph === "crashed") tail = ` <span class="l">💥</span>`;
+      else if (b.auto) tail = ` <small>авто ${fx(b.auto)}</small>`;
+      return `<div>${b.id === me?.id ? "🫵 " : "👤 "}<b>${esc(b.name)}</b>: ${fmt(b.amount)} ₴${tail}</div>`;
+    }).join("");
+  }
+  document.getElementById("cr-bets").innerHTML = list;
+  document.getElementById("cr-fair").innerHTML = !r ? ""
+    : r.seed ? `🔐 Seed: ${esc(r.seed)}<br>sha256(seed) = ${esc(r.hash)}`
+    : `🔐 Хеш раунду (точку вибуху зафіксовано до ставок): ${esc(r.hash)}`;
+  crPanelKey = "";
+  renderCrashPanel();
+  startCrashLoop();
+}
+
+function renderCrashPanel() {
+  const data = state.cr;
+  const r = data?.crash;
+  const ph = crPhase(r);
+  const m = crMult(r, ph);
+  const mine = myCrashBet(r);
+  const out = myOut(mine, m, ph);
+  crPanelKey = `${r?.id}:${ph}:${out ?? ""}`;
+  const dis = busy ? "disabled" : "";
+  let hint, rows = "";
+  if (ph === "flying" && mine && out == null) {
+    hint = mine.auto ? `Авто-виведення на ${fx(mine.auto)}, або забирай сам` : "Забирай до вибуху!";
+    rows = `<div class="row"><button class="cashout" data-game="cr" data-act="cashout" ${dis}>💰 Забрати <span id="cr-cash-amt">${fmt(Math.floor((mine.amount * m) / 100))}</span> ₴</button></div>`;
+  } else if (ph === "flying") {
+    hint = mine ? `Забрано на <b>${fx(out)}</b>: +${fmt(Math.floor((mine.amount * out) / 100) - mine.amount)} ₴ ✅` : "Ракета летить. Ставки на наступний раунд після вибуху";
+  } else {
+    const chips = data?.chips ?? [100, 500, 1000, 5000];
+    const open = ph === "betting";
+    const selAuto = open && mine ? (mine.auto ?? 0) : crAuto; // an existing bet shows its own target
+    if (open && mine) hint = `Твоя ставка: <b>${fmt(mine.amount)} ₴</b>${mine.auto ? `, авто ${fx(mine.auto)}` : ""}. Можна докинути`;
+    else if (open) hint = "Ставка на цей раунд";
+    else if (ph === "crashed" && mine) hint = out != null ? `Ти забрав на ${fx(out)} ✅ Ще раунд?` : "Згоріло 💥 Ще раунд?";
+    else hint = `Ставка відкриє раунд для всієї групи (${data?.bettingSec ?? 15} с на ставки)`;
+    rows = `<div class="row chips">${chips.map((c) => `<button data-crbet="${c}" class="${c === crBet ? "sel" : ""}">${fmt(c)}</button>`).join("")}</div>
+      <div class="row chips">${AUTOS.map((a) => `<button data-crauto="${a}" class="${a === selAuto ? "sel" : ""}">${a ? `×${a / 100}` : "Без авто"}</button>`).join("")}</div>
+      <div class="row"><button data-game="cr" data-act="bet" ${dis}>${open && mine ? "➕ Докинути" : "🚀 Поставити"} ${fmt(crBet)} ₴${!(open && mine) && crAuto ? ` · авто ${fx(crAuto)}` : ""}</button></div>`;
+  }
+  $panel.hidden = false;
+  $panel.innerHTML = `<div class="hint">${hint}</div>${rows}`;
+}
+
+async function crashAct(action) {
+  // Topping up keeps the bet's own auto target (changed with the auto buttons).
+  const r0 = state.cr?.crash;
+  const topUp = r0 && crPhase(r0) === "betting" && myCrashBet(r0);
+  const extra = action === "bet" ? (topUp ? { amount: crBet } : { amount: crBet, auto: crAuto || null }) : {};
+  const r = await act("cr", action, extra);
+  if (action === "cashout" && r?.ok && r.alert?.startsWith("✅")) haptic("success");
+}
+
+// While the rocket flies, ask the server now and then in case a ping is lost.
+setInterval(() => {
+  if (document.hidden || tab !== "cr") return;
+  const ph = crPhase(state.cr?.crash);
+  if (ph === "flying") refresh("cr");
+}, 3000);
+
 $view.addEventListener("click", (e) => {
   const c = e.target.closest("[data-kind]");
   if (!c || tab !== "rl") return;
@@ -873,19 +1105,32 @@ setInterval(() => {
     const left = Math.max(0, Number(el.dataset.deadline) - serverNow());
     el.style.width = `${Math.min(100, left / 600)}%`;
   });
-  const d = tab === "bj" ? state.bj?.table?.turnDeadline : tab === "rl" && state.rl?.roulette?.status === "open" ? state.rl.roulette.closesAt : null;
+  const d = tab === "bj" ? state.bj?.table?.turnDeadline
+    : tab === "rl" && state.rl?.roulette?.status === "open" ? state.rl.roulette.closesAt
+    : tab === "cr" && state.cr?.crash?.status === "betting" ? state.cr.crash.startsAt : null;
   if (d && serverNow() > d + 1500 && serverNow() < d + 2600) refresh();
 }, 1000);
 
 $panel.addEventListener("click", (e) => {
   const sb = e.target.closest("[data-slbet]");
   if (sb) { slBet = Number(sb.dataset.slbet); sessionStorage.setItem("slBet", slBet); haptic("tap"); render(); return; }
+  const cc = e.target.closest("[data-crbet]");
+  if (cc) { crBet = Number(cc.dataset.crbet); sessionStorage.setItem("crBet", crBet); haptic("tap"); render(); return; }
+  const ca = e.target.closest("[data-crauto]");
+  if (ca) {
+    crAuto = Number(ca.dataset.crauto); sessionStorage.setItem("crAuto", crAuto); haptic("tap");
+    const r = state.cr?.crash;
+    if (r && crPhase(r) === "betting" && r.bets.some((b) => b.id === me?.id)) act("cr", "auto", { auto: crAuto || null });
+    else render();
+    return;
+  }
   const rc = e.target.closest("[data-rlchip]");
   if (rc) { rlChip = Number(rc.dataset.rlchip); sessionStorage.setItem("rlChip", rlChip); haptic("tap"); render(); return; }
   const b = e.target.closest("button[data-act]");
   if (!b) return;
   const game = b.dataset.game, action = b.dataset.act;
   if (game === "sl") return spinSlots(action);
+  if (game === "cr") return crashAct(action);
   const bet = b.dataset.bet ? Number(b.dataset.bet) : undefined;
   act(game, action, bet ? { bet } : {});
 });
