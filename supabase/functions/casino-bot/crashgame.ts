@@ -5,7 +5,7 @@ import { appLink } from "./tablelink.ts";
 import { upsertPlayer } from "./players.ts";
 import type { Reply, Who } from "./appgames.ts";
 
-// Runs 🚀 Crash rounds the same way for the chat and the Mini App: the group message,
+// Runs ✈️ Літачок (crash) rounds the same way for the chat and the Mini App: the group message,
 // take-off and crash timers, and the API the Mini App calls (game "cr").
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
@@ -28,11 +28,11 @@ async function ignoreNotModified(p: Promise<unknown>) {
 function betLines(r: cr.Round, phase: cr.Round["status"]): string[] {
   if (!r.bets.length) return ["<i>Ставок поки немає</i>"];
   return r.bets.map((b) => {
-    const name = `${esc(b.name)}: ${fmt(b.amount)} ₴`;
+    const name = `${esc(b.name)}${b.slot ? " (2-га ставка)" : ""}: ${fmt(b.amount)} ₴`;
     if (phase === "betting") return `👤 ${name}${b.auto ? ` (авто ${cr.fmtX(b.auto)})` : ""}`;
     if (b.out != null) return `✅ ${name} → забрав на ${cr.fmtX(b.out)}, +${fmt(b.payout - b.amount)} ₴`;
-    if (phase === "crashed") return `💥 ${name} → згоріло`;
-    return `🚀 ${name}${b.auto ? ` (авто ${cr.fmtX(b.auto)})` : ""}`;
+    if (phase === "crashed") return `✈️💨 ${name} → не встиг`;
+    return `✈️ ${name}${b.auto ? ` (авто ${cr.fmtX(b.auto)})` : ""}`;
   });
 }
 
@@ -43,35 +43,35 @@ export function renderRound(r: cr.Round, link?: string): { text: string; keyboar
   if (phase === "betting") {
     const left = Math.max(0, Math.ceil((r.starts_at.getTime() - Date.now()) / 1000));
     text = [
-      `🚀 <b>Crash</b> — ставки ще ~${left} с`,
+      `✈️ <b>Літачок</b> — ставки ще ~${left} с`,
       "",
-      "Множник росте від ×1.00, поки ракета не вибухне. Встиг натиснути «Забрати» — ставка множиться, не встиг — згоріла.",
-      "Ставка: кнопки нижче або <code>/crash 1000 2</code> (1000 ₴ з авто-виведенням на ×2).",
+      "Літачок злітає, і множник росте від ×1.00, поки він не зникне за хмарами. Встиг натиснути «Забрати» — ставка множиться, не встиг — вона полетіла разом із літачком.",
+      "Ставка: кнопки нижче або <code>/litak 1000 2</code> (1000 ₴ з авто-виведенням на ×2).",
       "",
       ...betLines(r, phase),
     ].join("\n");
-    if (link) kb.url("🚀 Відкрити Crash", link).row();
+    if (link) kb.url("✈️ Відкрити Літачок", link).row();
     for (const c of cr.CHIPS) kb.text(`🪙 ${fmt(c)}`, `cr:bet:${r.id}:${c}`);
   } else if (phase === "flying") {
-    text = ["🚀 <b>Летимо!</b> Множник росте… Тисни «Забрати», поки не вибухнуло", "", ...betLines(r, phase)].join("\n");
+    text = ["✈️ <b>Злітаємо!</b> Множник росте… Тисни «Забрати», поки літачок у небі", "", ...betLines(r, phase)].join("\n");
     kb.text("💰 Забрати", `cr:out:${r.id}`);
     if (link) kb.url("📈 Дивитись політ", link);
   } else if (phase === "cancelled") {
-    text = "🚀 Раунд Crash скасовано: ніхто не поставив.";
+    text = "✈️ Рейс скасовано: ніхто не поставив.";
     kb.text("🔁 Новий раунд", "cr:new");
-    if (link) kb.url("🚀 Mini App", link);
+    if (link) kb.url("✈️ Mini App", link);
   } else {
     const won = r.bets.filter((b) => b.out != null);
     text = [
-      `💥 <b>Вибух на ${cr.fmtX(r.crash_cents)}</b>`,
+      `✈️💨 <b>Літачок полетів на ${cr.fmtX(r.crash_cents)}</b>`,
       "",
       ...betLines(r, phase),
       "",
-      won.length ? `🏆 Забрали ${won.length} з ${r.bets.length}` : "Цього разу ракета забрала все 😏",
+      won.length ? `🏆 Забрали ${won.length} з ${r.bets.length}` : "Цього разу літачок забрав усі ставки з собою 😏",
       `🔐 Чесність: sha256(<code>${r.seed}</code>) = <code>${r.hash.slice(0, 16)}…</code>`,
     ].join("\n");
     kb.text("🔁 Новий раунд", "cr:new");
-    if (link) kb.url("🚀 Mini App", link);
+    if (link) kb.url("✈️ Mini App", link);
   }
   return { text, keyboard: kb };
 }
@@ -185,7 +185,7 @@ function safeRound(r: cr.Round | null, meId: number) {
         ? b.out ?? (r.status !== "crashed" && b.auto != null && b.auto < r.crash_cents ? b.auto : null)
         : cur != null ? cr.effectiveOut(b, cur) : null;
       return {
-        id: b.id, name: b.name, amount: b.amount,
+        id: b.id, name: b.name, amount: b.amount, slot: b.slot ?? 0,
         auto: b.id === meId ? b.auto : null, // others' targets stay private
         out, payout: out != null ? Math.floor((b.amount * out) / 100) : done ? 0 : null,
       };
@@ -194,12 +194,12 @@ function safeRound(r: cr.Round | null, meId: number) {
 }
 
 const NOT_MEMBER: Reply = { status: 403, alert: "Грати можуть лише учасники цієї групи" };
-const NO_GROUP: Reply = { status: 400, error: "no_table", alert: "Crash грається в групі: напиши /crash у групі з ботом" };
+const NO_GROUP: Reply = { status: 400, error: "no_table", alert: "Літачок літає в групі: напиши /litak у групі з ботом" };
 
 export function crashApi(bot: Bot, sync: CrashSync) {
   const info = { chips: cr.CHIPS, min: cr.BET_MIN, max: cr.BET_MAX, growth: cr.GROWTH, bettingSec: cr.BETTING_SEC };
 
-  return async (who: Who, action: string, body: { amount?: unknown; auto?: unknown }): Promise<Reply> => {
+  return async (who: Who, action: string, body: { amount?: unknown; auto?: unknown; slot?: unknown }): Promise<Reply> => {
     if (who.chatId === null) return NO_GROUP;
     const chatId = who.chatId;
     const me = { id: who.user.id, name: who.user.first_name };
@@ -214,6 +214,9 @@ export function crashApi(bot: Bot, sync: CrashSync) {
     if (autoIn != null && (!Number.isInteger(autoIn) || autoIn < cr.AUTO_MIN || autoIn > cr.MAX_CENTS)) {
       return { status: 400, alert: "Авто-виведення від ×1.01 до ×100" };
     }
+    // Each player may hold two independent bets (slots 0 and 1), each with its own auto cash-out.
+    const slot = body.slot === undefined ? 0 : Number(body.slot);
+    if (!Number.isInteger(slot) || slot < 0 || slot >= cr.SLOTS) return { status: 400, alert: "Невідома ставка" };
 
     if (action === "open") {
       const res = await sync.open(chatId, me.id);
@@ -228,23 +231,23 @@ export function crashApi(bot: Bot, sync: CrashSync) {
         // No round taking bets: a bet opens the next one, like in the chat.
         if (round && (round.status === "betting" || round.status === "flying")) {
           sync.catchUp(round);
-          return { status: 409, alert: "Ракета вже летить, став у наступному раунді" };
+          return { status: 409, alert: "Літачок уже в небі, став на наступний рейс" };
         }
         round = (await sync.open(chatId, me.id)).round;
       }
-      const r = await cr.placeBet(round.id, me, amount, autoIn);
+      const r = await cr.placeBet(round.id, me, amount, autoIn, slot);
       alert = r.alert;
       if (r.round) background(sync.refresh(r.round));
     } else if (action === "auto") {
       const round = await cr.latestRound(chatId);
       if (!round) return { status: 404, alert: "Раунду ще немає" };
-      const r = await cr.setAuto(round.id, me.id, autoIn ?? null);
+      const r = await cr.setAuto(round.id, me.id, autoIn ?? null, slot);
       alert = r.alert;
       if (r.round) background(sync.refresh(r.round));
     } else if (action === "cashout") {
       const round = await cr.latestRound(chatId);
       if (!round) return { status: 404, alert: "Раунду ще немає" };
-      const r = await cr.cashOut(round.id, me.id);
+      const r = await cr.cashOut(round.id, me.id, slot);
       alert = r.alert;
       if (r.due) background(sync.finish(round.id));
       if (r.round) background(sync.refresh(r.round));

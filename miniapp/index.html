@@ -265,24 +265,49 @@
   .jackpot b { color: var(--gold); font-size: 15px; }
   .jackpot span:last-child { color: var(--muted); font-weight: 600; font-size: 12px; }
 
-  /* crash */
-  .cr-hist { display: flex; gap: 5px; overflow: hidden; margin: 10px 0 8px; min-height: 22px; }
-  .cr-hist span { flex: none; padding: 2px 7px; border-radius: 999px; font-size: 12px; font-weight: 800; background: rgba(0,0,0,.3); }
-  .cr-hist .lo { color: var(--lose); } .cr-hist .mid { color: var(--win); } .cr-hist .hi { color: var(--gold); }
+  /* ✈️ Літачок (crash) */
+  .cr-hist { display: flex; gap: 5px; overflow: hidden; margin: 10px 0 8px; min-height: 22px; mask-image: linear-gradient(90deg, #000 85%, transparent); }
+  .cr-hist span { flex: none; padding: 2px 8px; border-radius: 6px; font-size: 12px; font-weight: 800; background: rgba(255,255,255,.1); }
+  .cr-hist .lo { color: #9ec9ff; } .cr-hist .mid { color: #7ef0b0; } .cr-hist .hi { color: #ffd166; }
   .cr-stage {
-    position: relative; height: 200px; border-radius: 16px; overflow: hidden; flex: none;
-    background: radial-gradient(120% 100% at 0% 100%, rgba(230,192,104,.12), transparent 60%), linear-gradient(180deg, #0b1d2e, #06121d);
-    border: 1px solid rgba(255,255,255,.1); box-shadow: inset 0 0 30px rgba(0,0,0,.5);
+    position: relative; height: 210px; border-radius: 18px; overflow: hidden; flex: none;
+    background: linear-gradient(180deg, #2a6fc4 0%, #4f9be3 45%, #9fd2f7 85%, #cdeafc 100%);
+    border: 2px solid rgba(255,255,255,.35); box-shadow: inset 0 0 0 1px rgba(0,0,0,.15), 0 8px 22px rgba(0,0,0,.35);
   }
   .cr-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   .cr-mult {
-    position: absolute; left: 0; right: 0; top: 46px; text-align: center; font-size: 48px; font-weight: 900;
-    font-variant-numeric: tabular-nums; text-shadow: 0 2px 14px rgba(0,0,0,.6);
+    position: absolute; left: 0; right: 0; top: 34px; text-align: center; font-size: 50px; font-weight: 900; color: #fff;
+    font-variant-numeric: tabular-nums; text-shadow: 0 2px 0 rgba(20,60,120,.55), 0 4px 16px rgba(10,40,90,.5); pointer-events: none;
   }
-  .cr-mult.fly { color: #fff; } .cr-mult.boom { color: var(--lose); animation: pop .35s ease-out both; } .cr-mult.wait { color: var(--muted); font-size: 34px; }
-  .cr-sub { position: absolute; left: 0; right: 0; top: 108px; text-align: center; color: var(--muted); font-size: 14px; font-weight: 700; }
-  .cr-fair { margin-top: 10px; font-size: 11px; color: var(--muted); word-break: break-all; opacity: .8; }
-  button.cashout { font-size: 18px; padding: 16px 6px; background: linear-gradient(180deg, #6ee7a0, #22a35a 60%, #157a40); color: #062814; }
+  .cr-mult.gone { color: #ffe08a; animation: pop .35s ease-out both; }
+  .cr-mult.wait { font-size: 30px; top: 46px; }
+  .cr-sub { position: absolute; left: 0; right: 0; top: 98px; text-align: center; color: #fff; font-size: 14px; font-weight: 800; text-shadow: 0 1px 4px rgba(10,40,90,.7); pointer-events: none; }
+  .cr-stats { display: flex; justify-content: space-between; margin-top: 12px; font-size: 12px; color: var(--muted); }
+  .cr-stats b { color: var(--text); }
+  .cr-table { margin-top: 6px; font-size: 13px; }
+  .cr-table .tr { display: grid; grid-template-columns: 1fr auto 58px 76px; gap: 6px; padding: 5px 8px; border-radius: 8px; align-items: center; }
+  .cr-table .tr:nth-child(odd) { background: rgba(0,0,0,.18); }
+  .cr-table .th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 1px; background: none !important; }
+  .cr-table .tr.won { background: rgba(74,222,128,.14); }
+  .cr-table .me b { color: var(--gold); }
+  .cr-table .x { text-align: right; font-weight: 800; color: #7ef0b0; }
+  .cr-table .win { text-align: right; font-weight: 800; color: var(--win); }
+  .cr-table .lost { color: var(--lose); }
+  .cr-table .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cr-fair { margin: 10px 0 90px; font-size: 11px; color: var(--muted); word-break: break-all; opacity: .8; }
+  .cr-slots { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .cr-slot { background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.12); border-radius: 14px; padding: 8px; }
+  .cr-slot .cap { font-size: 11px; color: var(--muted); text-align: center; margin-bottom: 6px; }
+  .cr-step { display: grid; grid-template-columns: 34px 1fr 34px; gap: 4px; align-items: center; margin-bottom: 6px; }
+  .cr-step button { padding: 7px 0; font-size: 16px; border-radius: 10px; background: rgba(255,255,255,.12); color: var(--text); box-shadow: none; }
+  .cr-step .v { text-align: center; font-weight: 800; font-size: 15px; }
+  .cr-auto { width: 100%; padding: 6px 0; font-size: 12px; border-radius: 10px; margin-bottom: 6px; background: rgba(255,255,255,.12); color: var(--text); box-shadow: none; }
+  .cr-auto.on { background: rgba(126,240,176,.2); color: #7ef0b0; box-shadow: inset 0 0 0 1px #7ef0b0; }
+  .cr-slot .go { width: 100%; padding: 11px 2px; font-size: 14px; line-height: 1.2; }
+  .cr-slot .go small { display: block; font-weight: 600; font-size: 11px; opacity: .8; }
+  button.cashout { background: linear-gradient(180deg, #7ef0b0, #22a35a 60%, #157a40); color: #062814; }
+  button.done { background: rgba(74,222,128,.18); color: var(--win); box-shadow: inset 0 0 0 1px rgba(74,222,128,.5); }
+  button.idle { background: rgba(255,255,255,.08); color: var(--muted); box-shadow: none; }
   .section { margin-top: 14px; font-size: 11px; text-transform: uppercase; letter-spacing: 2px; color: var(--muted); }
 </style>
 </head>
@@ -314,7 +339,7 @@ const TABS = [
   { id: "bj", ico: "🃏", name: "Блекджек" },
   { id: "sl", ico: "🎰", name: "Слоти" },
   { id: "rl", ico: "🎡", name: "Рулетка" },
-  { id: "cr", ico: "🚀", name: "Crash" },
+  { id: "cr", ico: "✈️", name: "Літачок" },
   { id: "pk", ico: "♠️", name: "Покер" },
 ];
 const startParam = String(tg?.initDataUnsafe?.start_param ?? "");
@@ -898,25 +923,31 @@ function renderRoulette() {
 
 
 // =====================================================================
-// 🚀 Crash: the group's round. The server fixes the crash point before bets (only its hash is
-// shown) and decides every cash-out by its own clock; the page only draws the flight.
+// ✈️ Літачок: the group's crash round. The server fixes the moment the plane flies away before any
+// bet (only its hash is shown) and decides every cash-out by its own clock; the page only draws.
+// Every player has two independent bets, each with its own auto cash-out.
 // =====================================================================
-const AUTOS = [0, 150, 200, 300, 500, 1000];
-let crBet = Number(sessionStorage.getItem("crBet")) || 500;
-let crAuto = Number(sessionStorage.getItem("crAuto") || 0);
+const STEPS = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000];
+const AUTOS = [0, 120, 150, 200, 300, 500, 1000, 2000];
+const crSlots = JSON.parse(sessionStorage.getItem("crSlots") || "null") || [{ bet: 500, auto: 0 }, { bet: 100, auto: 200 }];
+const saveSlots = () => sessionStorage.setItem("crSlots", JSON.stringify(crSlots));
 let crLoop = null;
 let crPanelKey = "";
 let crLastResult = null;
+let crSawFlying = null;   // id of the round we watched in the air (to animate its flight away)
+let crGoneAt = null;      // { id, at, x, y, ang } when the plane left the screen
+let cloudShift = 0, lastFrame = 0;
 const fx = (c) => `×${(c / 100).toFixed(2)}`;
 const crGrowth = () => state.cr?.growth ?? 0.00007;
+const CLOUDS = Array.from({ length: 7 }, (_, i) => ({ x: i / 7 + Math.random() * 0.1, y: 0.08 + Math.random() * 0.55, s: 0.6 + Math.random() * 0.8, v: 0.5 + Math.random() }));
 
 function absorbCrash(r) {
   const prev = state.cr?.crash;
   state.cr = r;
   const cur = r.crash;
   if (cur && cur.status === "crashed" && crLastResult !== cur.id && prev?.id === cur.id && prev.status !== "crashed") {
-    const mine = cur.bets.find((b) => b.id === me?.id);
-    if (mine) haptic(mine.out ? "success" : "error");
+    const mine = cur.bets.filter((b) => b.id === me?.id);
+    if (mine.length) haptic(mine.some((b) => b.out) ? "success" : "error");
   }
   if (cur?.status === "crashed") crLastResult = cur.id;
 }
@@ -932,15 +963,48 @@ function crMult(r, ph) {
   if (ph === "crashed") return r.crash ?? 100;
   return Math.max(100, Math.floor(100 * Math.exp(crGrowth() * (serverNow() - r.startsAt))));
 }
-function myCrashBet(r) { return r?.bets.find((b) => b.id === me?.id) ?? null; }
-function myOut(b, m, ph) {
+const myBet = (r, slot) => r?.bets.find((b) => b.id === me?.id && (b.slot ?? 0) === slot) ?? null;
+function outOf(b, m, ph) {
   if (!b) return null;
   if (b.out != null) return b.out;
   if (ph === "flying" && b.auto && m >= b.auto) return b.auto;
   return null;
 }
 
-function drawCrash(r, ph, m) {
+// ---- drawing: own little propeller plane over a daytime sky ----
+function cloud(g, x, y, s) {
+  g.fillStyle = "rgba(255,255,255,.82)";
+  for (const [dx, dy, r] of [[0, 0, 14], [14, -6, 12], [26, 0, 13], [12, 5, 12], [-12, 4, 10]]) {
+    g.beginPath(); g.arc(x + dx * s, y + dy * s, r * s, 0, Math.PI * 2); g.fill();
+  }
+}
+
+function plane(g, x, y, ang, s = 1) {
+  g.save(); g.translate(x, y); g.rotate(ang); g.scale(s, s);
+  g.lineJoin = "round"; g.strokeStyle = "#7a4b12"; g.lineWidth = 1.3;
+  // tail fin
+  g.fillStyle = "#e05a47";
+  g.beginPath(); g.moveTo(-13, -3); g.lineTo(-20, -14); g.lineTo(-24, -14); g.lineTo(-22, -1); g.closePath(); g.fill(); g.stroke();
+  // body
+  g.fillStyle = "#fff8e6";
+  g.beginPath(); g.moveTo(22, 0); g.quadraticCurveTo(21, -6, 11, -6); g.lineTo(-18, -3); g.lineTo(-24, -1); g.lineTo(-24, 2);
+  g.lineTo(-16, 4); g.lineTo(11, 5); g.quadraticCurveTo(21, 5, 22, 0); g.closePath(); g.fill(); g.stroke();
+  // stripe + windows
+  g.fillStyle = "#e05a47"; g.fillRect(-16, 1, 30, 2);
+  g.fillStyle = "#3b82c4";
+  for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(7 - i * 6, -2, 1.5, 0, Math.PI * 2); g.fill(); }
+  g.beginPath(); g.moveTo(19, -2); g.quadraticCurveTo(17, -5.5, 13, -5.5); g.lineTo(13, -2); g.closePath(); g.fill();
+  // wing
+  g.fillStyle = "#ffd166";
+  g.beginPath(); g.moveTo(6, 1); g.lineTo(-5, 15); g.lineTo(-11, 15); g.lineTo(-4, 1); g.closePath(); g.fill(); g.stroke();
+  // spinning propeller
+  const p = 3 + Math.abs(Math.sin(performance.now() / 25)) * 7;
+  g.strokeStyle = "rgba(60,60,70,.75)"; g.lineWidth = 2.2;
+  g.beginPath(); g.moveTo(23, -p); g.lineTo(23, p); g.stroke();
+  g.restore();
+}
+
+function drawSky(r, ph, m) {
   const c = document.getElementById("cr-canvas");
   if (!c) return;
   const dpr = window.devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
@@ -948,28 +1012,51 @@ function drawCrash(r, ph, m) {
   const g = c.getContext("2d");
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, w, h);
-  g.strokeStyle = "rgba(255,255,255,.06)"; g.lineWidth = 1;
-  for (let i = 1; i < 4; i++) { g.beginPath(); g.moveTo(0, (h * i) / 4); g.lineTo(w, (h * i) / 4); g.stroke(); }
-  if (!r || (ph !== "flying" && ph !== "crashed")) return;
+  const now = performance.now();
+  const dt = Math.min(100, now - (lastFrame || now)); lastFrame = now;
+  const flying = ph === "flying";
+  cloudShift += dt * (flying ? 0.00006 * Math.min(4, m / 100) : 0.000008);
+  for (const cl of CLOUDS) {
+    const x = ((((cl.x - cloudShift * cl.v) % 1.3) + 1.3) % 1.3) * w - 0.15 * w;
+    cloud(g, x, cl.y * h, cl.s);
+  }
+  // runway strip
+  const ground = h - 12;
+  g.fillStyle = "#3d8b4f"; g.fillRect(0, ground, w, 12);
+  g.fillStyle = "rgba(255,255,255,.7)";
+  for (let x = ((-cloudShift * 4000) % 24 + 24) % 24; x < w; x += 24) g.fillRect(x, ground + 5, 12, 2);
+
+  if (!r || ph === "betting" || ph === "cancelled") {
+    plane(g, 40, ground - 9, 0, 1.15); // waiting on the runway
+    return;
+  }
   const k = crGrowth();
   const tEnd = Math.max(0, Math.log(m / 100) / k);
-  const tMax = Math.max(8000, tEnd * 1.12), mMax = Math.max(2, (m / 100) * 1.18);
-  const X = (t) => 14 + ((w - 40) * t) / tMax;
-  const Y = (v) => h - 16 - ((h - 40) * (v - 1)) / (mMax - 1);
+  const tMax = Math.max(8000, tEnd * 1.15), mMax = Math.max(2, (m / 100) * 1.25);
+  const X = (t) => 40 + ((w - 80) * t) / tMax;
+  const Y = (v) => ground - 9 - ((ground - 60) * (v - 1)) / (mMax - 1);
   const pts = [];
   for (let i = 0; i <= 60; i++) { const t = (tEnd * i) / 60; pts.push([X(t), Y(Math.exp(k * t))]); }
-  const boom = ph === "crashed";
-  const grad = g.createLinearGradient(0, h, 0, 0);
-  grad.addColorStop(0, boom ? "rgba(248,113,113,0)" : "rgba(230,192,104,0)");
-  grad.addColorStop(1, boom ? "rgba(248,113,113,.35)" : "rgba(230,192,104,.35)");
-  g.beginPath(); g.moveTo(pts[0][0], h - 16);
-  for (const [x, y] of pts) g.lineTo(x, y);
-  g.lineTo(pts[pts.length - 1][0], h - 16); g.closePath(); g.fillStyle = grad; g.fill();
-  g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
-  g.strokeStyle = boom ? "#f87171" : "#e6c068"; g.lineWidth = 3; g.lineCap = "round"; g.stroke();
+  // contrail
+  g.save();
+  g.setLineDash([7, 6]); g.lineDashOffset = -now / 30; g.lineCap = "round";
+  g.strokeStyle = "rgba(255,255,255,.95)"; g.lineWidth = 3;
+  g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke();
+  g.restore();
   const [tx, ty] = pts[pts.length - 1];
-  g.font = "24px serif"; g.textAlign = "center"; g.textBaseline = "middle";
-  g.fillText(boom ? "💥" : "🚀", tx, ty - 4);
+  const [px, py] = pts[Math.max(0, pts.length - 4)];
+  const ang = tEnd > 0 ? Math.atan2(ty - py, tx - px) : 0;
+  if (flying) {
+    crSawFlying = r.id;
+    plane(g, tx, ty, ang, 1.15);
+  } else if (ph === "crashed" && crSawFlying === r.id) {
+    // the plane we watched speeds off out of the frame
+    if (!crGoneAt || crGoneAt.id !== r.id) crGoneAt = { id: r.id, at: now };
+    const e = (now - crGoneAt.at) / 1000;
+    const up = Math.min(ang, -0.5) - e * 0.4;
+    const d = e * e * 420 + e * 90;
+    if (e < 2) plane(g, tx + Math.cos(up) * d, ty + Math.sin(up) * d, up, 1.15);
+  }
 }
 
 function crFrame() {
@@ -978,26 +1065,27 @@ function crFrame() {
   const m = crMult(r, ph);
   const $m = document.getElementById("cr-mult"), $s = document.getElementById("cr-sub");
   if ($m) {
-    if (!r || ph === "cancelled") { $m.className = "cr-mult wait"; $m.textContent = "🚀"; }
-    else if (ph === "betting") { $m.className = "cr-mult wait"; $m.textContent = `Старт через ${secondsLeft(r.startsAt)} с`; }
-    else if (ph === "crashed") { $m.className = "cr-mult boom"; $m.textContent = fx(m); }
-    else { $m.className = "cr-mult fly"; $m.textContent = fx(m); }
+    if (!r || ph === "cancelled") { $m.className = "cr-mult wait"; $m.textContent = "✈️ Літачок"; }
+    else if (ph === "betting") { $m.className = "cr-mult wait"; $m.textContent = `Виліт через ${secondsLeft(r.startsAt)} с`; }
+    else if (ph === "crashed") { $m.className = "cr-mult gone"; $m.textContent = fx(m); }
+    else { $m.className = "cr-mult"; $m.textContent = fx(m); }
   }
   if ($s) {
-    $s.textContent = !r ? "Ще не було жодного раунду"
-      : ph === "betting" ? (r.bets.length ? `Ставок: ${r.bets.length}` : "Роби ставку, ракета скоро злетить")
-      : ph === "flying" ? "Летимо! Забирай до вибуху"
-      : ph === "cancelled" ? "Раунд скасовано: ніхто не поставив"
-      : "Вибух!";
+    $s.textContent = !r ? "Зроби ставку, і рейс злетить для всієї групи"
+      : ph === "betting" ? (r.bets.length ? `На борту ставок: ${r.bets.length}` : "Роби ставку, літачок скоро злетить")
+      : ph === "flying" ? "Летимо! Забирай, поки літачок у небі"
+      : ph === "cancelled" ? "Рейс скасовано: ніхто не поставив"
+      : "Літачок полетів!";
   }
-  drawCrash(r, ph, m);
-  const mine = myCrashBet(r);
-  const amt = document.getElementById("cr-cash-amt");
-  if (amt && mine) amt.textContent = fmt(Math.floor((mine.amount * m) / 100));
-  // the panel changes shape when the phase changes or an auto cash-out triggers
-  const key = `${r?.id}:${ph}:${myOut(mine, m, ph) ?? ""}`;
-  if (key !== crPanelKey) renderCrashPanel();
+  drawSky(r, ph, m);
+  for (const slot of [0, 1]) {
+    const b = myBet(r, slot);
+    const amt = document.getElementById(`cr-cash-${slot}`);
+    if (amt && b) amt.textContent = fmt(Math.floor((b.amount * m) / 100));
+  }
+  if (crKey(r, ph, m) !== crPanelKey) renderCrash(); // a phase change or an auto cash-out
 }
+const crKey = (r, ph, m) => `${r?.id}:${ph}:${outOf(myBet(r, 0), m, ph) ?? ""}:${outOf(myBet(r, 1), m, ph) ?? ""}:${busy}`;
 
 function startCrashLoop() {
   if (crLoop) return;
@@ -1007,83 +1095,121 @@ function startCrashLoop() {
 function stopCrashLoop() { if (crLoop) cancelAnimationFrame(crLoop); crLoop = null; }
 
 function renderCrash() {
-  if (!group) return noGroup("🚀", "/crash");
+  if (!group) return noGroup("✈️", "/litak");
   if ($view.dataset.view !== "cr") {
     $view.dataset.view = "cr";
     $view.innerHTML = `<div class="cr-hist" id="cr-hist"></div>
-      <div class="cr-stage"><canvas id="cr-canvas"></canvas><div class="cr-mult wait" id="cr-mult">🚀</div><div class="cr-sub" id="cr-sub"></div></div>
-      <div class="betlist" id="cr-bets"></div>
+      <div class="cr-stage"><canvas id="cr-canvas"></canvas><div class="cr-mult wait" id="cr-mult">✈️</div><div class="cr-sub" id="cr-sub"></div></div>
+      <div class="cr-stats" id="cr-stats"></div>
+      <div class="cr-table" id="cr-bets"></div>
       <div class="cr-fair" id="cr-fair"></div>`;
-    crPanelKey = "";
   }
   const data = state.cr;
   const r = data?.crash;
   const ph = crPhase(r);
   const m = crMult(r, ph);
+  crPanelKey = crKey(r, ph, m);
   document.getElementById("cr-hist").innerHTML = (data?.history ?? [])
     .map((c) => `<span class="${c < 200 ? "lo" : c < 1000 ? "mid" : "hi"}">${fx(c)}</span>`).join("");
 
-  let list = "";
-  if (r?.bets.length) {
-    list = `<div class="section">Ставки</div>` + r.bets.map((b) => {
-      const out = b.id === me?.id ? myOut(b, m, ph) : b.out;
-      let tail = "";
-      if (out != null) tail = ` <span class="w">✅ ${fx(out)} +${fmt(Math.floor((b.amount * out) / 100) - b.amount)}</span>`;
-      else if (ph === "crashed") tail = ` <span class="l">💥</span>`;
-      else if (b.auto) tail = ` <small>авто ${fx(b.auto)}</small>`;
-      return `<div>${b.id === me?.id ? "🫵 " : "👤 "}<b>${esc(b.name)}</b>: ${fmt(b.amount)} ₴${tail}</div>`;
-    }).join("");
-  }
-  document.getElementById("cr-bets").innerHTML = list;
+  // live list of everyone's bets and wins in this round
+  const bets = r?.bets ?? [];
+  const shown = bets.map((b) => ({ ...b, o: b.id === me?.id ? outOf(b, m, ph) : b.out }))
+    .sort((a, b) => (b.o != null) - (a.o != null) || b.amount - a.amount);
+  const total = bets.reduce((a, b) => a + b.amount, 0);
+  const won = shown.reduce((a, b) => a + (b.o != null ? Math.floor((b.amount * b.o) / 100) - b.amount : 0), 0);
+  document.getElementById("cr-stats").innerHTML = r && bets.length
+    ? `<span>Гравців: <b>${new Set(bets.map((b) => b.id)).size}</b> · ставок: <b>${bets.length}</b></span><span>На борту: <b>${fmt(total)} ₴</b> · виграли: <b>${fmt(won)} ₴</b></span>`
+    : "";
+  document.getElementById("cr-bets").innerHTML = shown.length
+    ? `<div class="tr th"><span>Гравець</span><span>Ставка</span><span style="text-align:right">×</span><span style="text-align:right">Виграш</span></div>` +
+      shown.map((b) => {
+        const x = b.o != null ? `<span class="x">${fx(b.o)}</span>` : ph === "crashed" ? `<span class="x lost">✈️💨</span>` : `<span class="x" style="color:var(--muted)">…</span>`;
+        const win = b.o != null ? `<span class="win">+${fmt(Math.floor((b.amount * b.o) / 100) - b.amount)}</span>` : `<span class="win ${ph === "crashed" ? "lost" : ""}" style="${ph === "crashed" ? "" : "color:var(--muted)"}">${ph === "crashed" ? `−${fmt(b.amount)}` : "—"}</span>`;
+        return `<div class="tr${b.o != null ? " won" : ""}${b.id === me?.id ? " me" : ""}"><span class="name">${b.id === me?.id ? "🫵 " : ""}<b>${esc(b.name)}</b>${b.slot ? " <small>②</small>" : ""}</span><span>${fmt(b.amount)} ₴</span>${x}${win}</div>`;
+      }).join("")
+    : (r ? `<div class="section">Ставок поки немає</div>` : "");
   document.getElementById("cr-fair").innerHTML = !r ? ""
     : r.seed ? `🔐 Seed: ${esc(r.seed)}<br>sha256(seed) = ${esc(r.hash)}`
-    : `🔐 Хеш раунду (точку вибуху зафіксовано до ставок): ${esc(r.hash)}`;
-  crPanelKey = "";
-  renderCrashPanel();
+    : `🔐 Хеш рейсу (момент відльоту зафіксовано до ставок): ${esc(r.hash)}`;
+  renderCrashPanel(r, ph, m);
   startCrashLoop();
 }
 
-function renderCrashPanel() {
-  const data = state.cr;
-  const r = data?.crash;
-  const ph = crPhase(r);
-  const m = crMult(r, ph);
-  const mine = myCrashBet(r);
-  const out = myOut(mine, m, ph);
-  crPanelKey = `${r?.id}:${ph}:${out ?? ""}`;
+function slotHtml(slot, r, ph, m) {
+  const s = crSlots[slot];
+  const b = myBet(r, slot);
+  const out = outOf(b, m, ph);
   const dis = busy ? "disabled" : "";
-  let hint, rows = "";
-  if (ph === "flying" && mine && out == null) {
-    hint = mine.auto ? `Авто-виведення на ${fx(mine.auto)}, або забирай сам` : "Забирай до вибуху!";
-    rows = `<div class="row"><button class="cashout" data-game="cr" data-act="cashout" ${dis}>💰 Забрати <span id="cr-cash-amt">${fmt(Math.floor((mine.amount * m) / 100))}</span> ₴</button></div>`;
+  const inRound = b && ph !== "crashed" && ph !== "cancelled";
+  let btn;
+  if (ph === "flying" && b && out == null) {
+    btn = `<button class="go cashout" data-game="cr" data-act="cashout" data-slot="${slot}" ${dis}>💰 Забрати<small><span id="cr-cash-${slot}">${fmt(Math.floor((b.amount * m) / 100))}</span> ₴</small></button>`;
+  } else if (ph === "flying" && b) {
+    btn = `<button class="go done" disabled>✅ ${fx(out)}<small>+${fmt(Math.floor((b.amount * out) / 100) - b.amount)} ₴</small></button>`;
   } else if (ph === "flying") {
-    hint = mine ? `Забрано на <b>${fx(out)}</b>: +${fmt(Math.floor((mine.amount * out) / 100) - mine.amount)} ₴ ✅` : "Ракета летить. Ставки на наступний раунд після вибуху";
+    btn = `<button class="go idle" disabled>Чекаємо<small>наступний рейс</small></button>`;
+  } else if (ph === "betting" && b) {
+    btn = `<button class="go" data-game="cr" data-act="bet" data-slot="${slot}" ${dis}>➕ Докинути ${fmt(s.bet)}<small>на борту ${fmt(b.amount)} ₴</small></button>`;
   } else {
-    const chips = data?.chips ?? [100, 500, 1000, 5000];
-    const open = ph === "betting";
-    const selAuto = open && mine ? (mine.auto ?? 0) : crAuto; // an existing bet shows its own target
-    if (open && mine) hint = `Твоя ставка: <b>${fmt(mine.amount)} ₴</b>${mine.auto ? `, авто ${fx(mine.auto)}` : ""}. Можна докинути`;
-    else if (open) hint = "Ставка на цей раунд";
-    else if (ph === "crashed" && mine) hint = out != null ? `Ти забрав на ${fx(out)} ✅ Ще раунд?` : "Згоріло 💥 Ще раунд?";
-    else hint = `Ставка відкриє раунд для всієї групи (${data?.bettingSec ?? 15} с на ставки)`;
-    rows = `<div class="row chips">${chips.map((c) => `<button data-crbet="${c}" class="${c === crBet ? "sel" : ""}">${fmt(c)}</button>`).join("")}</div>
-      <div class="row chips">${AUTOS.map((a) => `<button data-crauto="${a}" class="${a === selAuto ? "sel" : ""}">${a ? `×${a / 100}` : "Без авто"}</button>`).join("")}</div>
-      <div class="row"><button data-game="cr" data-act="bet" ${dis}>${open && mine ? "➕ Докинути" : "🚀 Поставити"} ${fmt(crBet)} ₴${!(open && mine) && crAuto ? ` · авто ${fx(crAuto)}` : ""}</button></div>`;
+    btn = `<button class="go" data-game="cr" data-act="bet" data-slot="${slot}" ${dis}>✈️ Поставити<small>${fmt(s.bet)} ₴</small></button>`;
   }
-  $panel.hidden = false;
-  $panel.innerHTML = `<div class="hint">${hint}</div>${rows}`;
+  const auto = inRound ? (b.auto ?? 0) : s.auto;
+  const canEdit = !(ph === "flying" && b);
+  return `<div class="cr-slot"><div class="cap">Ставка ${slot + 1}</div>
+    <div class="cr-step"><button data-crstep="${slot}:-1" ${canEdit ? "" : "disabled"}>−</button><div class="v">${fmt(s.bet)} ₴</div><button data-crstep="${slot}:1" ${canEdit ? "" : "disabled"}>+</button></div>
+    <button class="cr-auto${auto ? " on" : ""}" data-crauto="${slot}" ${canEdit ? "" : "disabled"}>${auto ? `🤖 Авто ${fx(auto)}` : "🤖 Авто: вимк."}</button>
+    ${btn}</div>`;
 }
 
-async function crashAct(action) {
-  // Topping up keeps the bet's own auto target (changed with the auto buttons).
+function renderCrashPanel(r, ph, m) {
+  let hint;
+  const mine = r?.bets.filter((b) => b.id === me?.id) ?? [];
+  if (ph === "flying") hint = mine.length ? "Тисни «Забрати», поки літачок у небі" : "Літачок у небі. Ставки на наступний рейс після відльоту";
+  else if (ph === "betting") hint = `Ставки на цей рейс ще <b><span data-left="${r.startsAt}">${secondsLeft(r.startsAt)}</span> с</b>`;
+  else if (ph === "crashed" && mine.length) {
+    const net = mine.reduce((a, b) => a + (b.out != null ? Math.floor((b.amount * b.out) / 100) : 0) - b.amount, 0);
+    hint = net >= 0 ? `Минулий рейс: <b>+${fmt(net)} ₴</b> ✅ Ще?` : `Минулий рейс: ${fmt(net)} ₴. Ще рейс?`;
+  } else hint = `Ставка відкриє рейс для всієї групи (${state.cr?.bettingSec ?? 15} с на ставки)`;
+  $panel.hidden = false;
+  $panel.innerHTML = `<div class="hint">${hint}</div><div class="cr-slots">${slotHtml(0, r, ph, m)}${slotHtml(1, r, ph, m)}</div>`;
+}
+
+async function crashAct(action, slot) {
+  const s = crSlots[slot];
   const r0 = state.cr?.crash;
-  const topUp = r0 && crPhase(r0) === "betting" && myCrashBet(r0);
-  const extra = action === "bet" ? (topUp ? { amount: crBet } : { amount: crBet, auto: crAuto || null }) : {};
+  // Topping up keeps the bet's own auto target (changed with the auto button).
+  const topUp = r0 && crPhase(r0) === "betting" && myBet(r0, slot);
+  const extra = action === "bet" ? (topUp ? { amount: s.bet, slot } : { amount: s.bet, auto: s.auto || null, slot }) : { slot };
   const r = await act("cr", action, extra);
   if (action === "cashout" && r?.ok && r.alert?.startsWith("✅")) haptic("success");
 }
 
-// While the rocket flies, ask the server now and then in case a ping is lost.
+function crashControls(e) {
+  const st = e.target.closest("[data-crstep]");
+  if (st) {
+    const [slot, dir] = st.dataset.crstep.split(":").map(Number);
+    const i = STEPS.findIndex((v) => v >= crSlots[slot].bet);
+    crSlots[slot].bet = STEPS[Math.max(0, Math.min(STEPS.length - 1, (i < 0 ? STEPS.length - 1 : i) + dir))];
+    saveSlots(); haptic("tap"); render();
+    return true;
+  }
+  const au = e.target.closest("[data-crauto]");
+  if (au) {
+    const slot = Number(au.dataset.crauto);
+    const r = state.cr?.crash;
+    const b = r && crPhase(r) === "betting" ? myBet(r, slot) : null;
+    const cur = b ? (b.auto ?? 0) : crSlots[slot].auto;
+    const next = AUTOS[(AUTOS.indexOf(cur) + 1) % AUTOS.length] ?? 0;
+    crSlots[slot].auto = next; saveSlots(); haptic("tap");
+    if (b) act("cr", "auto", { auto: next || null, slot });
+    else render();
+    return true;
+  }
+  return false;
+}
+
+// While the plane flies, ask the server now and then in case a ping is lost.
 setInterval(() => {
   if (document.hidden || tab !== "cr") return;
   const ph = crPhase(state.cr?.crash);
@@ -1114,23 +1240,14 @@ setInterval(() => {
 $panel.addEventListener("click", (e) => {
   const sb = e.target.closest("[data-slbet]");
   if (sb) { slBet = Number(sb.dataset.slbet); sessionStorage.setItem("slBet", slBet); haptic("tap"); render(); return; }
-  const cc = e.target.closest("[data-crbet]");
-  if (cc) { crBet = Number(cc.dataset.crbet); sessionStorage.setItem("crBet", crBet); haptic("tap"); render(); return; }
-  const ca = e.target.closest("[data-crauto]");
-  if (ca) {
-    crAuto = Number(ca.dataset.crauto); sessionStorage.setItem("crAuto", crAuto); haptic("tap");
-    const r = state.cr?.crash;
-    if (r && crPhase(r) === "betting" && r.bets.some((b) => b.id === me?.id)) act("cr", "auto", { auto: crAuto || null });
-    else render();
-    return;
-  }
+  if (crashControls(e)) return;
   const rc = e.target.closest("[data-rlchip]");
   if (rc) { rlChip = Number(rc.dataset.rlchip); sessionStorage.setItem("rlChip", rlChip); haptic("tap"); render(); return; }
   const b = e.target.closest("button[data-act]");
   if (!b) return;
   const game = b.dataset.game, action = b.dataset.act;
   if (game === "sl") return spinSlots(action);
-  if (game === "cr") return crashAct(action);
+  if (game === "cr") return crashAct(action, Number(b.dataset.slot ?? 0));
   const bet = b.dataset.bet ? Number(b.dataset.bet) : undefined;
   act(game, action, bet ? { bet } : {});
 });

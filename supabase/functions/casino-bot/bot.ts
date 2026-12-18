@@ -160,7 +160,7 @@ const HELP =
   `/bj — відкрити стіл блекджеку для всієї групи\n` +
   `/poker — покерний стіл (техаський холдем, у Mini App)\n` +
   `/roulette — рулетка на всю групу (раунд ${rl.ROUND_SEC} с)\n` +
-  `/crash — 🚀 Crash на всю групу: множник росте, забери до вибуху (/crash 1000 2 — ставка з авто-виведенням на ×2)\n` +
+  `/litak — ✈️ Літачок на всю групу: множник росте, забери, поки літачок у небі (/litak 1000 2 — ставка з авто-виведенням на ×2)\n` +
   `/jackpot — 💎 джекпот групи: ${JACKPOT_RATE * 100}% кожної ставки в банк, щодня о ${DRAW_TIME} його отримує випадковий гравець\n` +
   `/duel 5000 — дуель на кубиках (відповіддю на повідомлення суперника або відкритий виклик)\n` +
   `бонус — щоденно ${fmt(config.dailyBonus)} ₴ + ${config.dailyFreeSpins} фріспінів\n` +
@@ -394,16 +394,16 @@ export function createBot() {
     await openRoulette(ctx);
   });
 
-  // ---------- crash ----------
-  bot.command(["crash", "cr"], async (ctx) => {
-    if (ctx.chat.type === "private") return ctx.reply("Crash грається в групі: додай мене в групу й напиши там /crash 🙂");
+  // ---------- ✈️ Літачок (crash) ----------
+  bot.command(["litak", "plane", "crash", "cr"], async (ctx) => {
+    if (ctx.chat.type === "private") return ctx.reply("Літачок літає в групі: додай мене в групу й напиши там /litak 🙂");
     const [a, b] = (ctx.match ?? "").trim().split(/\s+/);
     const amount = a ? parseBet(a) : undefined;
     if (a && (!amount || amount < cr.BET_MIN || amount > cr.BET_MAX)) {
-      return ctx.reply(`Ставка від ${cr.BET_MIN} до ${uah(cr.BET_MAX)}. Наприклад: /crash 1000 або /crash 1000 2.5`);
+      return ctx.reply(`Ставка від ${cr.BET_MIN} до ${uah(cr.BET_MAX)}. Наприклад: /litak 1000 або /litak 1000 2.5`);
     }
     const auto = b ? cr.parseAuto(b) : null;
-    if (b && auto === null) return ctx.reply("Авто-виведення від 1.01 до 100. Наприклад: /crash 1000 2.5");
+    if (b && auto === null) return ctx.reply("Авто-виведення від 1.01 до 100. Наприклад: /litak 1000 2.5");
 
     let round = await cr.latestRound(ctx.chat.id);
     let opened = false;
@@ -411,7 +411,7 @@ export function createBot() {
       if (round && (round.status === "betting" || round.status === "flying")) {
         crash.catchUp(round);
         const rp = round.message_id ? { reply_parameters: { message_id: round.message_id, allow_sending_without_reply: true } } : {};
-        return ctx.reply("Ракета вже летить 👆 Став у наступному раунді.", rp);
+        return ctx.reply("Літачок уже в небі 👆 Став на наступний рейс.", rp);
       }
       round = (await crash.open(ctx.chat.id, ctx.from!.id, ctx.message?.message_id)).round;
       opened = true;
@@ -419,7 +419,7 @@ export function createBot() {
     if (!amount) {
       if (opened) return;
       const rp = round.message_id ? { reply_parameters: { message_id: round.message_id, allow_sending_without_reply: true } } : {};
-      return ctx.reply("Раунд Crash уже йде 👆 Став!", rp);
+      return ctx.reply("Рейс уже набирає пасажирів 👆 Став!", rp);
     }
     const r = await cr.placeBet(round.id, actor(ctx), amount, auto ?? undefined);
     if (!r.ok) return ctx.reply(`${nameOf(ctx)}, ${r.alert.charAt(0).toLowerCase()}${r.alert.slice(1)}`, { parse_mode: "HTML" });
@@ -449,7 +449,7 @@ export function createBot() {
     const res = await crash.open(ctx.chat!.id, ctx.from.id);
     if (res.kind === "exists") {
       const rp = res.round.message_id ? { reply_parameters: { message_id: res.round.message_id, allow_sending_without_reply: true } } : {};
-      await ctx.reply("Раунд Crash уже йде 👆", rp);
+      await ctx.reply("Рейс уже набирає пасажирів 👆", rp);
     }
   });
 
