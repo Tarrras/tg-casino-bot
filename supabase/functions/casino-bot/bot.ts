@@ -10,6 +10,9 @@ import { InlineKeyboard } from "grammy";
 import { sql as sql_ } from "./db.ts";
 import { appLink } from "./tablelink.ts";
 import { postPokerTable } from "./pokerapp.ts";
+import * as cr from "./crash.ts";
+import { crashSync } from "./crashgame.ts";
+import { jackpotStatus, renderJackpot, JACKPOT_RATE, DRAW_TIME } from "./jackpot.ts";
 
 const fmt = (n: string | number) => Number(n).toLocaleString("uk-UA");
 const uah = (n: string | number) => `${fmt(n)} ₴`;
@@ -157,6 +160,8 @@ const HELP =
   `/bj — відкрити стіл блекджеку для всієї групи\n` +
   `/poker — покерний стіл (техаський холдем, у Mini App)\n` +
   `/roulette — рулетка на всю групу (раунд ${rl.ROUND_SEC} с)\n` +
+  `/crash — 🚀 Crash на всю групу: множник росте, забери до вибуху (/crash 1000 2 — ставка з авто-виведенням на ×2)\n` +
+  `/jackpot — 💎 джекпот групи: ${JACKPOT_RATE * 100}% кожної ставки в банк, щодня о ${DRAW_TIME} його отримує випадковий гравець\n` +
   `/duel 5000 — дуель на кубиках (відповіддю на повідомлення суперника або відкритий виклик)\n` +
   `бонус — щоденно ${fmt(config.dailyBonus)} ₴ + ${config.dailyFreeSpins} фріспінів\n` +
   `/fs — фріспін у слотах (як ставка ${config.freeSpinBet} ₴)\n` +
@@ -168,6 +173,7 @@ export function createBot() {
   const bot = new Bot(config.botToken);
   const sync = tableSync(bot);
   const roulette = rouletteSync(bot);
+  const crash = crashSync(bot);
 
   // A late or duplicate button answer must never abort the game logic that follows it.
   bot.api.config.use(async (prev, method, payload, signal) => {
@@ -386,6 +392,72 @@ export function createBot() {
     await ctx.answerCallbackQuery();
     await ctx.editMessageReplyMarkup().catch(() => {});
     await openRoulette(ctx);
+  });
+
+  // ---------- crash ----------
+  bot.command(["crash", "cr"], async (ctx) => {
+    if (ctx.chat.type === "private") return ctx.reply("Crash грається в групі: додай мене в групу й напиши там /crash 🙂");
+    const [a, b] = (ctx.match ?? "").trim().split(/\s+/);
+    const amount = a ? parseBet(a) : undefined;
+    if (a && (!amount || amount < cr.BET_MIN || amount > cr.BET_MAX)) {
+      return ctx.reply(`Ставка від ${cr.BET_MIN} до ${uah(cr.BET_MAX)}. Наприклад: /crash 1000 або /crash 1000 2.5`);
+    }
+    const auto = b ? cr.parseAuto(b) : null;
+    if (b && auto === null) return ctx.reply("Авто-виведення від 1.01 до 100. Наприклад: /crash 1000 2.5");
+
+    let round = await cr.latestRound(ctx.chat.id);
+    let opened = false;
+    if (!round || cr.phaseOf(round) !== "betting") {
+      if (round && (round.status === "betting" || round.status === "flying")) {
+        crash.catchUp(round);
+        const rp = round.message_id ? { reply_parameters: { message_id: round.message_id, allow_sending_without_reply: true } } : {};
+        return ctx.reply("Ракета вже летить 👆 Став у наступному раунді.", rp);
+      }
+      round = (await crash.open(ctx.chat.id, ctx.from!.id, ctx.message?.message_id)).round;
+      opened = true;
+    }
+    if (!amount) {
+      if (opened) return;
+      const rp = round.message_id ? { reply_parameters: { message_id: round.message_id, allow_sending_without_reply: true } } : {};
+      return ctx.reply("Раунд Crash уже йде 👆 Став!", rp);
+    }
+    const r = await cr.placeBet(round.id, actor(ctx), amount, auto ?? undefined);
+    if (!r.ok) return ctx.reply(`${nameOf(ctx)}, ${r.alert.charAt(0).toLowerCase()}${r.alert.slice(1)}`, { parse_mode: "HTML" });
+    if (r.round) await crash.refresh(r.round);
+  });
+
+  bot.callbackQuery(/^cr:bet:(\d+):(\d+)$/, async (ctx) => {
+    const id = Number(ctx.match[1]), amount = Number(ctx.match[2]);
+    if (!cr.CHIPS.includes(amount)) return ctx.answerCallbackQuery({ text: "Невідома ставка" });
+    const r = await cr.placeBet(id, actor(ctx), amount);
+    await ctx.answerCallbackQuery({ text: r.alert });
+    if (r.due) crash.catchUp(await cr.getRound(id));
+    if (r.round) await crash.refresh(r.round);
+  });
+
+  bot.callbackQuery(/^cr:out:(\d+)$/, async (ctx) => {
+    const id = Number(ctx.match[1]);
+    const r = await cr.cashOut(id, ctx.from.id);
+    await ctx.answerCallbackQuery({ text: r.alert, show_alert: !r.ok && !!r.due });
+    if (r.due) background(crash.finish(id));
+    if (r.round) await crash.refresh(r.round);
+  });
+
+  bot.callbackQuery("cr:new", async (ctx) => {
+    await ctx.answerCallbackQuery();
+    await ctx.editMessageReplyMarkup().catch(() => {});
+    const res = await crash.open(ctx.chat!.id, ctx.from.id);
+    if (res.kind === "exists") {
+      const rp = res.round.message_id ? { reply_parameters: { message_id: res.round.message_id, allow_sending_without_reply: true } } : {};
+      await ctx.reply("Раунд Crash уже йде 👆", rp);
+    }
+  });
+
+  // ---------- daily group jackpot ----------
+  bot.command(["jackpot", "jp"], async (ctx) => {
+    if (ctx.chat.type === "private") return ctx.reply("Джекпот є в кожної групи: напиши /jackpot у групі з ботом 🙂");
+    const s = await jackpotStatus(ctx.chat.id);
+    await ctx.reply(renderJackpot(s!), { parse_mode: "HTML" });
   });
 
   // ---------- duels ----------

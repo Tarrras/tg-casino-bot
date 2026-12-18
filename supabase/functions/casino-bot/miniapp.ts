@@ -7,9 +7,11 @@ import { upsertPlayer } from "./players.ts";
 import { groupFromParam } from "./tablelink.ts";
 import { rouletteApi, slotsApi, walletAction, type Who } from "./appgames.ts";
 import { tableSync } from "./bot.ts";
+import { crashApi, crashSync } from "./crashgame.ts";
+import { jackpotStatus } from "./jackpot.ts";
 
 // HTTP API for the Mini App games. One endpoint: POST .../casino-bot/app
-// Body: { initData, game?, action?, bet?, kind?, amount? }; game is bj (default), sl, rl or wallet. Who the player is comes only from Telegram's signed initData;
+// Body: { initData, game?, action?, bet?, kind?, amount?, auto? }; game is bj (default), sl, rl, cr or wallet. Who the player is comes only from Telegram's signed initData;
 // which group comes from the signed startapp link. Every move goes through the same game code
 // as the chat buttons, so the rules, the shoe and the balances are the same.
 
@@ -101,6 +103,7 @@ export function miniApp(bot: Bot) {
   const sync = tableSync(bot);
   const slots = slotsApi(bot);
   const roulette = rouletteApi(bot);
+  const crash = crashApi(bot, crashSync(bot));
 
   /** Opens a new table in the group from the Mini App and posts it to the chat as well. */
   async function newTable(chatId: number, me: bj.Actor, bet?: number): Promise<string | undefined> {
@@ -120,7 +123,7 @@ export function miniApp(bot: Bot) {
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
     if (req.method !== "POST") return json({ ok: false, error: "POST only" }, 405);
 
-    let body: { initData?: string; game?: string; action?: string; bet?: number; kind?: unknown; amount?: unknown };
+    let body: { initData?: string; game?: string; action?: string; bet?: number; kind?: unknown; amount?: unknown; auto?: unknown };
     try { body = await req.json(); } catch { return json({ ok: false, error: "bad json" }, 400); }
 
     const auth = await verifyInitData(body.initData ?? "");
@@ -131,7 +134,9 @@ export function miniApp(bot: Bot) {
     const meOf = async () => ({ id: auth.user.id, name: auth.user.first_name, ...(await profileOf(auth.user.id)) });
     const common = {
       group: group !== null,
-      topics: group === null ? null : { bj: `casino-bj-${group}`, rl: `casino-rl-${group}` },
+      topics: group === null ? null : { bj: `casino-bj-${group}`, rl: `casino-rl-${group}`, cr: `casino-cr-${group}` },
+      // The group's daily jackpot, shown above the games.
+      jackpot: group === null ? null : await jackpotStatus(group).catch(() => null),
     };
 
     if (game !== "bj") {
@@ -143,6 +148,7 @@ export function miniApp(bot: Bot) {
       const action = String(body.action ?? "state");
       const out = game === "sl" ? await slots(who, action, body.bet)
         : game === "rl" ? await roulette(who, action, body)
+        : game === "cr" ? await crash(who, action, body)
         : game === "wallet" ? await walletAction(who, action)
         : { status: 400, error: "bad game" };
       const { status, ...rest } = out;

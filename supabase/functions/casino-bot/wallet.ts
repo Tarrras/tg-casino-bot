@@ -22,7 +22,7 @@ export async function credit(db: Db, telegramId: number, amount: number): Promis
 
 export async function recordRound(
   db: Db,
-  r: { telegramId: number; chatId: number; game: "slots" | "blackjack" | "duel" | "roulette" | "poker"; bet: number; payout: number; result: unknown },
+  r: { telegramId: number; chatId: number; game: "slots" | "blackjack" | "duel" | "roulette" | "poker" | "crash"; bet: number; payout: number; result: unknown },
 ) {
   await db`
     insert into casino.game_rounds (telegram_id, chat_id, game, bet, payout, result)

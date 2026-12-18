@@ -3,6 +3,7 @@ import { createBot } from "./bot.ts";
 import { webhookSecret } from "./config.ts";
 import { miniApp } from "./miniapp.ts";
 import { pokerApp } from "./pokerapp.ts";
+import { drawDue } from "./jackpot.ts";
 
 const bot = createBot();
 const handleUpdate = webhookCallback(bot, "std/http", { secretToken: await webhookSecret() });
@@ -22,6 +23,16 @@ Deno.serve(async (req) => {
         status: 500,
         headers: { "Access-Control-Allow-Origin": "*", "Content-Type": "application/json" },
       });
+    }
+  }
+  // pg_cron (casino.jackpot_tick) calls this when a group's daily jackpot draw is due.
+  // It takes no input and only runs draws whose time has come, so anyone may call it.
+  if (path.endsWith("/jackpot-tick")) {
+    try {
+      return new Response(`drawn ${await drawDue(bot)}`);
+    } catch (err) {
+      console.error("jackpot tick failed:", err instanceof Error ? err.message : String(err));
+      return new Response("error", { status: 500 });
     }
   }
   if (req.method !== "POST") return new Response("ok");
