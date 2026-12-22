@@ -12,6 +12,7 @@ import { appLink } from "./tablelink.ts";
 import { postPokerTable } from "./pokerapp.ts";
 import * as cr from "./crash.ts";
 import { crashSync } from "./crashgame.ts";
+import { sendWinVideo } from "./winvideo.ts";
 import { jackpotStatus, renderJackpot, JACKPOT_RATE, DRAW_TIME } from "./jackpot.ts";
 
 const fmt = (n: string | number) => Number(n).toLocaleString("uk-UA");
@@ -217,20 +218,22 @@ export function createBot() {
     if (balance === null) {
       await ctx.reply(`${nameOf(ctx)}, депозит уже був використаний. Більше поки отримати не можна 🙂`, { parse_mode: "HTML" });
     } else {
-      await ctx.reply(`💸 ${nameOf(ctx)}, депозит ${uah(config.depositAmount)} зараховано! Баланс: <b>${uah(balance)}</b>`, {
+      const msg = await ctx.reply(`💸 ${nameOf(ctx)}, депозит ${uah(config.depositAmount)} зараховано! Баланс: <b>${uah(balance)}</b>`, {
         parse_mode: "HTML",
       });
+      background(sendWinVideo(bot.api, ctx.chat.id, msg.message_id));
     }
   });
 
   async function bonus(ctx: Context) {
     const r = await claimBonus(ctx.from!.id);
     if (r.ok) {
-      await ctx.reply(
+      const msg = await ctx.reply(
         `🎁 ${nameOf(ctx)}, бонус: +${uah(config.dailyBonus)} і +${config.dailyFreeSpins} фріспінів!\n` +
           `Баланс: <b>${uah(r.balance)}</b>, фріспінів: ${r.freeSpins}. Крути: /fs`,
         { parse_mode: "HTML" },
       );
+      background(sendWinVideo(bot.api, ctx.chat!.id, msg.message_id));
     } else {
       const mins = Math.ceil((r.nextAt.getTime() - Date.now()) / 60000);
       await ctx.reply(`⏳ ${nameOf(ctx)}, наступний бонус через ${Math.floor(mins / 60)} год ${mins % 60} хв`, {
@@ -276,7 +279,8 @@ export function createBot() {
     const text = mult > 0
       ? `${mult >= 20 ? "🎉🎉🎉 ДЖЕКПОТ! " : "🎉 "}${nameOf(ctx)} виграє <b>${uah(payout)}</b> (×${mult})${tag}\n${reels}\nБаланс: ${uah(balance!)}`
       : `${nameOf(ctx)}: ${reels} — мимо${free ? "" : `, −${uah(bet)}`}${tag}`;
-    await ctx.reply(text, { parse_mode: "HTML", reply_parameters: { message_id: dice.message_id } });
+    const msg = await ctx.reply(text, { parse_mode: "HTML", reply_parameters: { message_id: dice.message_id } });
+    if (mult >= 20) background(sendWinVideo(bot.api, ctx.chat!.id, msg.message_id));
   }
 
   bot.command(["slots", "slot"], async (ctx) => {

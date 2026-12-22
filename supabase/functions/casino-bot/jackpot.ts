@@ -1,6 +1,7 @@
 import type { Bot } from "grammy";
 import { sql } from "./db.ts";
 import { credit } from "./wallet.ts";
+import { sendWinVideo } from "./winvideo.ts";
 
 // 💎 Daily group jackpot. 1% of every real bet made in a group (any game, free spins excluded)
 // goes into the group's pool, paid by the casino on top, so it changes no game's odds.
@@ -129,6 +130,7 @@ async function drawGroup(bot: Bot, chatId: number): Promise<Drawn | null> {
 export async function drawDue(bot: Bot): Promise<number> {
   const due = await sql<{ chat_id: string }[]>`select chat_id from casino.group_jackpots where next_draw_at <= now()`;
   let done = 0;
+  const videos: Promise<void>[] = []; // sent side by side, so one group's video never delays another group's draw
   for (const { chat_id } of due) {
     const chatId = Number(chat_id);
     try {
@@ -136,17 +138,19 @@ export async function drawDue(bot: Bot): Promise<number> {
       if (!d?.winner) continue;
       done++;
       const who = `<a href="tg://user?id=${d.winner.id}">${esc(d.winner.name)}</a>`;
-      await bot.api.sendMessage(chatId,
+      const msg = await bot.api.sendMessage(chatId,
         `💎 <b>Джекпот дня!</b>\n\n${who} забирає <b>${fmt(d.amount)} ₴</b> 🎉\n` +
           `Розігрували серед ${d.players} ${plural(d.players, "гравця", "гравців", "гравців")}, що грали з минулого розіграшу.\n\n` +
           `Новий банк уже ${fmt(d.nextPool)} ₴, наступний розіграш завтра о ${DRAW_TIME}. ` +
           `Кожна ставка в групі докидає ${JACKPOT_RATE * 100}% у банк: /jackpot`,
         { parse_mode: "HTML" },
       ).catch((e) => console.error("jackpot: announce failed:", e instanceof Error ? e.message : String(e)));
+      if (msg) videos.push(sendWinVideo(bot.api, chatId, msg.message_id));
     } catch (e) {
       console.error("jackpot: draw failed:", e instanceof Error ? e.message : String(e));
     }
   }
+  await Promise.all(videos);
   return done;
 }
 
