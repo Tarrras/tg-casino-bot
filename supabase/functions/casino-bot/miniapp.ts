@@ -149,7 +149,7 @@ export function miniApp(bot: Bot) {
       const out = game === "sl" ? await slots(who, action, body.bet)
         : game === "rl" ? await roulette(who, action, body)
         : game === "cr" ? await crash(who, action, body)
-        : game === "wallet" ? await walletAction(who, action)
+        : game === "wallet" ? await walletAction(bot, who, action)
         : { status: 400, error: "bad game" };
       const { status, ...rest } = out;
       const ok = !status || status < 300;

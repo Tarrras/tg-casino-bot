@@ -6,6 +6,7 @@ import { claimBonus, deposit, upsertPlayer, useFreeSpin, type TgUser } from "./p
 import { decodeSlot, rollSlot, slotMultiplier, SLOT_DEFAULT, SLOT_MAX, SLOT_MIN } from "./slots.ts";
 import * as rl from "./roulette.ts";
 import { background, rouletteSync } from "./bot.ts";
+import { withWinVideo } from "./winvideo.ts";
 
 // Slots, roulette and the wallet buttons of the Mini App. Same rules, balances and history
 // as the chat commands; miniapp.ts checks who the player is and which group the link is for.
@@ -19,15 +20,26 @@ const NOT_MEMBER: Reply = { status: 403, alert: "Грати можуть лиш�
 const NO_GROUP: Reply = { status: 400, error: "no_table", alert: "Рулетка грається в групі: відкрий Mini App кнопкою з групи" };
 
 // ---------- wallet ----------
-export async function walletAction(who: Who, action: string): Promise<Reply> {
+export async function walletAction(bot: Bot, who: Who, action: string): Promise<Reply> {
   await upsertPlayer(who.user);
+  /** Tells the group about the money, with a video, the same way the chat command does. */
+  const tellGroup = (html: string) => background((async () => {
+    if (who.chatId === null || who.chatId >= 0 || !(await who.member())) return;
+    const m = withWinVideo(html);
+    await bot.api.sendMessage(who.chatId, m.text, m.options);
+  })());
+  const name = `<b>${esc(who.user.first_name)}</b>`;
   if (action === "deposit") {
     const b = await deposit(who.user.id);
+    if (b !== null) tellGroup(`💸 ${name} бере депозит у Mini App: +${fmt(config.depositAmount)} ₴!`);
     return { alert: b === null ? "Депозит уже був використаний" : `💸 Депозит ${fmt(config.depositAmount)} ₴ зараховано!` };
   }
   if (action === "bonus") {
     const r = await claimBonus(who.user.id);
-    if (r.ok) return { alert: `🎁 Бонус: +${fmt(config.dailyBonus)} ₴ і +${config.dailyFreeSpins} фріспінів!` };
+    if (r.ok) {
+      tellGroup(`🎁 ${name} забирає бонус у Mini App: +${fmt(config.dailyBonus)} ₴ і +${config.dailyFreeSpins} фріспінів!`);
+      return { alert: `🎁 Бонус: +${fmt(config.dailyBonus)} ₴ і +${config.dailyFreeSpins} фріспінів!` };
+    }
     const mins = Math.ceil((r.nextAt.getTime() - Date.now()) / 60000);
     return { alert: `⏳ Наступний бонус через ${Math.floor(mins / 60)} год ${mins % 60} хв` };
   }
@@ -67,9 +79,8 @@ export function slotsApi(bot: Bot) {
     });
     if (mult >= 20 && who.chatId !== null && who.chatId < 0) {
       // A jackpot is news for the whole group, like a 🎰 in the chat.
-      bot.api.sendMessage(who.chatId, `🎉🎉🎉 <b>${esc(who.user.first_name)}</b> зриває ДЖЕКПОТ 7️⃣7️⃣7️⃣ у Mini App: +${fmt(payout)} ₴!`, {
-        parse_mode: "HTML",
-      }).catch(() => {});
+      const m = withWinVideo(`🎉🎉🎉 <b>${esc(who.user.first_name)}</b> зриває ДЖЕКПОТ 7️⃣7️⃣7️⃣ у Mini App: +${fmt(payout)} ₴!`);
+      bot.api.sendMessage(who.chatId, m.text, m.options).catch(() => {});
     }
     return { slots: info, spin: { value, reels, mult, bet, payout, free: left !== null, freeLeft: left } };
   };
