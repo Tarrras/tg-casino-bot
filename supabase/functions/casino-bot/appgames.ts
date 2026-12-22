@@ -6,7 +6,7 @@ import { claimBonus, deposit, upsertPlayer, useFreeSpin, type TgUser } from "./p
 import { decodeSlot, rollSlot, slotMultiplier, SLOT_DEFAULT, SLOT_MAX, SLOT_MIN } from "./slots.ts";
 import * as rl from "./roulette.ts";
 import { background, rouletteSync } from "./bot.ts";
-import { withWinVideo } from "./winvideo.ts";
+import { sendWinVideo } from "./winvideo.ts";
 
 // Slots, roulette and the wallet buttons of the Mini App. Same rules, balances and history
 // as the chat commands; miniapp.ts checks who the player is and which group the link is for.
@@ -22,11 +22,11 @@ const NO_GROUP: Reply = { status: 400, error: "no_table", alert: "Рулетка
 // ---------- wallet ----------
 export async function walletAction(bot: Bot, who: Who, action: string): Promise<Reply> {
   await upsertPlayer(who.user);
-  /** Tells the group about the money, with a video, the same way the chat command does. */
+  /** Tells the group about the money, with a video, like the chat commands do. */
   const tellGroup = (html: string) => background((async () => {
     if (who.chatId === null || who.chatId >= 0 || !(await who.member())) return;
-    const m = withWinVideo(html);
-    await bot.api.sendMessage(who.chatId, m.text, m.options);
+    const msg = await bot.api.sendMessage(who.chatId, html, { parse_mode: "HTML" });
+    await sendWinVideo(bot.api, who.chatId, msg.message_id);
   })());
   const name = `<b>${esc(who.user.first_name)}</b>`;
   if (action === "deposit") {
@@ -79,8 +79,10 @@ export function slotsApi(bot: Bot) {
     });
     if (mult >= 20 && who.chatId !== null && who.chatId < 0) {
       // A jackpot is news for the whole group, like a 🎰 in the chat.
-      const m = withWinVideo(`🎉🎉🎉 <b>${esc(who.user.first_name)}</b> зриває ДЖЕКПОТ 7️⃣7️⃣7️⃣ у Mini App: +${fmt(payout)} ₴!`);
-      bot.api.sendMessage(who.chatId, m.text, m.options).catch(() => {});
+      const chatId = who.chatId;
+      background(bot.api.sendMessage(chatId, `🎉🎉🎉 <b>${esc(who.user.first_name)}</b> зриває ДЖЕКПОТ 7️⃣7️⃣7️⃣ у Mini App: +${fmt(payout)} ₴!`, {
+        parse_mode: "HTML",
+      }).then((msg) => sendWinVideo(bot.api, chatId, msg.message_id)));
     }
     return { slots: info, spin: { value, reels, mult, bet, payout, free: left !== null, freeLeft: left } };
   };
