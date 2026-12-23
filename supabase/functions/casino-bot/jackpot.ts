@@ -1,6 +1,7 @@
 import type { Bot } from "grammy";
 import { sql } from "./db.ts";
 import { credit } from "./wallet.ts";
+import { retryNetwork } from "./retry.ts";
 import { sendWinVideo } from "./winvideo.ts";
 
 // 💎 Daily group jackpot. 1% of every real bet made in a group (any game, free spins excluded)
@@ -138,13 +139,13 @@ export async function drawDue(bot: Bot): Promise<number> {
       if (!d?.winner) continue;
       done++;
       const who = `<a href="tg://user?id=${d.winner.id}">${esc(d.winner.name)}</a>`;
-      const msg = await bot.api.sendMessage(chatId,
+      const msg = await retryNetwork(() => bot.api.sendMessage(chatId,
         `💎 <b>Джекпот дня!</b>\n\n${who} забирає <b>${fmt(d.amount)} ₴</b> 🎉\n` +
           `Розігрували серед ${d.players} ${plural(d.players, "гравця", "гравців", "гравців")}, що грали з минулого розіграшу.\n\n` +
           `Новий банк уже ${fmt(d.nextPool)} ₴, наступний розіграш завтра о ${DRAW_TIME}. ` +
           `Кожна ставка в групі докидає ${JACKPOT_RATE * 100}% у банк: /jackpot`,
         { parse_mode: "HTML" },
-      ).catch((e) => console.error("jackpot: announce failed:", e instanceof Error ? e.message : String(e)));
+      )).catch((e) => console.error("jackpot: announce failed:", e instanceof Error ? e.message : String(e)));
       if (msg) videos.push(sendWinVideo(bot.api, chatId, msg.message_id));
     } catch (e) {
       console.error("jackpot: draw failed:", e instanceof Error ? e.message : String(e));
