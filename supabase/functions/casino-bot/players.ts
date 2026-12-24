@@ -63,13 +63,20 @@ export async function claimBonus(telegramId: number): Promise<BonusResult> {
   return { ok: false, nextAt: new Date(last.getTime() + config.bonusCooldownHours * 3600_000) };
 }
 
-/** Spends one free spin. Returns spins left, or null if there were none. */
-export async function useFreeSpin(telegramId: number): Promise<number | null> {
+/** Spends `count` free spins at once. Returns spins left, or null (nothing spent) if there are fewer. */
+export async function useFreeSpins(telegramId: number, count: number): Promise<number | null> {
   const rows = await sql<{ free_spins: number }[]>`
-    update casino.players set free_spins = free_spins - 1, updated_at = now()
-     where telegram_id = ${telegramId} and free_spins > 0
+    update casino.players set free_spins = free_spins - ${count}, updated_at = now()
+     where telegram_id = ${telegramId} and free_spins >= ${count}
      returning free_spins`;
   return rows.length ? rows[0].free_spins : null;
+}
+
+/** Gives free spins back when the spin they paid for did not happen. */
+export async function returnFreeSpins(telegramId: number, count: number): Promise<void> {
+  await sql`
+    update casino.players set free_spins = free_spins + ${count}, updated_at = now()
+     where telegram_id = ${telegramId}`;
 }
 
 export function groupLeaderboard(chatId: number, limit = 10) {
