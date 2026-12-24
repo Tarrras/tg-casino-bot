@@ -11,7 +11,7 @@ import { crashApi, crashSync } from "./crashgame.ts";
 import { jackpotStatus } from "./jackpot.ts";
 
 // HTTP API for the Mini App games. One endpoint: POST .../casino-bot/app
-// Body: { initData, game?, action?, bet?, kind?, amount?, auto? }; game is bj (default), sl, rl, cr or wallet. Who the player is comes only from Telegram's signed initData;
+// Body: { initData, game?, action?, bet?, kind?, amount?, auto?, count? }; game is bj (default), sl, rl, cr or wallet. Who the player is comes only from Telegram's signed initData;
 // which group comes from the signed startapp link. Every move goes through the same game code
 // as the chat buttons, so the rules, the shoe and the balances are the same.
 
@@ -123,7 +123,7 @@ export function miniApp(bot: Bot) {
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
     if (req.method !== "POST") return json({ ok: false, error: "POST only" }, 405);
 
-    let body: { initData?: string; game?: string; action?: string; bet?: number; kind?: unknown; amount?: unknown; auto?: unknown };
+    let body: { initData?: string; game?: string; action?: string; bet?: number; kind?: unknown; amount?: unknown; auto?: unknown; count?: unknown };
     try { body = await req.json(); } catch { return json({ ok: false, error: "bad json" }, 400); }
 
     const auth = await verifyInitData(body.initData ?? "");
@@ -146,7 +146,7 @@ export function miniApp(bot: Bot) {
         member: async () => (member ??= group !== null && await isGroupMember(bot, group, auth.user.id)),
       };
       const action = String(body.action ?? "state");
-      const out = game === "sl" ? await slots(who, action, body.bet)
+      const out = game === "sl" ? await slots(who, action, body.bet, body.count)
         : game === "rl" ? await roulette(who, action, body)
         : game === "cr" ? await crash(who, action, body)
         : game === "wallet" ? await walletAction(bot, who, action)

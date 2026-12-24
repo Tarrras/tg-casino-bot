@@ -2,8 +2,8 @@ import type { Bot } from "grammy";
 import { config } from "./config.ts";
 import { sql } from "./db.ts";
 import { credit, debit, recordRound } from "./wallet.ts";
-import { claimBonus, deposit, upsertPlayer, useFreeSpin, type TgUser } from "./players.ts";
-import { decodeSlot, rollSlot, slotMultiplier, SLOT_DEFAULT, SLOT_MAX, SLOT_MIN } from "./slots.ts";
+import { claimBonus, deposit, upsertPlayer, useFreeSpins, type TgUser } from "./players.ts";
+import { decodeSlot, FREE_SPIN_BET, FREE_SPINS_MAX, freeSpinStake, isFreeSpinCount, rollSlot, slotMultiplier, SLOT_DEFAULT, SLOT_MAX, SLOT_MIN } from "./slots.ts";
 import * as rl from "./roulette.ts";
 import { background, rouletteSync } from "./bot.ts";
 import { sendWinVideo } from "./winvideo.ts";
@@ -48,18 +48,20 @@ export async function walletAction(bot: Bot, who: Who, action: string): Promise<
 
 // ---------- slots ----------
 export function slotsApi(bot: Bot) {
-  return async (who: Who, action: string, betIn: unknown): Promise<Reply> => {
-    const info = { min: SLOT_MIN, max: SLOT_MAX, def: SLOT_DEFAULT, freeSpinBet: config.freeSpinBet };
+  return async (who: Who, action: string, betIn: unknown, countIn?: unknown): Promise<Reply> => {
+    const info = { min: SLOT_MIN, max: SLOT_MAX, def: SLOT_DEFAULT, freeSpinBet: FREE_SPIN_BET, freeSpinsMax: FREE_SPINS_MAX };
     if (action === "state") return { slots: info };
     if (action !== "spin" && action !== "free") return { status: 400, error: "bad action" };
 
     const uid = who.user.id;
     await upsertPlayer(who.user);
     let bet: number, left: number | null = null;
+    const count = action === "free" ? Number(countIn ?? 1) : 0; // free spins burned by this spin
     if (action === "free") {
-      left = await useFreeSpin(uid);
-      if (left === null) return { slots: info, alert: "Фріспінів немає. Забери щоденний бонус 🎁" };
-      bet = config.freeSpinBet;
+      if (!isFreeSpinCount(count)) return { slots: info, alert: `Можна об'єднати від 1 до ${fmt(FREE_SPINS_MAX)} фріспінів` };
+      left = await useFreeSpins(uid, count);
+      if (left === null) return { slots: info, alert: count > 1 ? "Стільки фріспінів у тебе немає" : "Фріспінів немає. Забери щоденний бонус 🎁" };
+      bet = freeSpinStake(count);
     } else {
       bet = Number(betIn);
       if (!Number.isInteger(bet) || bet < SLOT_MIN || bet > SLOT_MAX) {
@@ -75,7 +77,7 @@ export function slotsApi(bot: Bot) {
     if (payout > 0) await credit(sql, uid, payout);
     await recordRound(sql, {
       telegramId: uid, chatId: who.chatId ?? uid, game: "slots", bet, payout,
-      result: { value, reels, mult, free: left !== null, app: true },
+      result: { value, reels, mult, free: left !== null, ...(count > 1 && { freeCount: count }), app: true },
     });
     if (mult >= 20 && who.chatId !== null && who.chatId < 0) {
       // A jackpot is news for the whole group, like a 🎰 in the chat.
@@ -84,7 +86,7 @@ export function slotsApi(bot: Bot) {
         parse_mode: "HTML",
       }).then((msg) => sendWinVideo(bot.api, chatId, msg.message_id)));
     }
-    return { slots: info, spin: { value, reels, mult, bet, payout, free: left !== null, freeLeft: left } };
+    return { slots: info, spin: { value, reels, mult, bet, payout, free: left !== null, freeCount: count, freeLeft: left } };
   };
 }
 

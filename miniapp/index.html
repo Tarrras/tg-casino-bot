@@ -676,6 +676,7 @@ function secondsLeft(deadline) {
 const SYMS = ["BAR", "🍇", "🍋", "7️⃣"];
 const SLOT_BETS = [100, 500, 1000, 5000, 10000];
 let slBet = Number(sessionStorage.getItem("slBet")) || 100;
+let slFree = 1; // free spins to burn in one spin
 let slSpinning = false;
 let slLast = null; // last spin result
 
@@ -697,10 +698,16 @@ function renderSlots() {
   const dis = busy || slSpinning ? "disabled" : "";
   const free = me?.freeSpins ?? 0;
   const freeBet = state.sl?.info?.freeSpinBet ?? 100;
+  const freeMax = Math.min(free, state.sl?.info?.freeSpinsMax ?? 1);
+  slFree = Math.max(1, Math.min(slFree, freeMax));
+  const freeRow = freeMax > 1 ? `<div class="hint">🎟 Скільки фріспінів об'єднати в один спін</div>
+    <div class="row chips">${[...new Set([1, 5, 10, 50].filter((n) => n < freeMax).concat(freeMax))]
+      .map((n) => `<button data-slfree="${n}" class="${n === slFree ? "sel" : ""}" ${dis}>${n === freeMax ? `Усі ${fmt(n)}` : n}</button>`).join("")}</div>` : "";
   $panel.hidden = false;
   $panel.innerHTML = `<div class="hint">${(me?.balance ?? 0) < slBet && !free ? "Замало грошей: тисни <b>🎁</b> або <b>💸</b> угорі" : "Ставка на спін"}</div>
     <div class="row chips">${SLOT_BETS.map((b) => `<button data-slbet="${b}" class="${b === slBet ? "sel" : ""}" ${dis}>${fmt(b)}</button>`).join("")}</div>
-    <div class="row"><button data-game="sl" data-act="spin" ${dis}>🎰 Крутити · ${fmt(slBet)} ₴</button>${free ? `<button class="ghost" data-game="sl" data-act="free" ${dis} style="flex:.7">🎟 Фріспін ×${free}<br><small style="font-weight:500">як ${fmt(freeBet)} ₴</small></button>` : ""}</div>`;
+    ${freeRow}
+    <div class="row"><button data-game="sl" data-act="spin" ${dis}>🎰 Крутити · ${fmt(slBet)} ₴</button>${free ? `<button class="ghost" data-game="sl" data-act="free" ${dis} style="flex:.7">🎟 Фріспін ×${freeMax > 1 ? slFree : free}<br><small style="font-weight:500">як ${fmt(freeBet * slFree)} ₴</small></button>` : ""}</div>`;
 }
 
 function showSlotResult() {
@@ -712,7 +719,7 @@ function showSlotResult() {
     el.textContent = `${slLast.mult >= 20 ? "🎉 ДЖЕКПОТ! " : "🎉 "}+${fmt(slLast.payout)} ₴ (×${slLast.mult})`;
   } else {
     el.className = "result lose";
-    el.textContent = slLast.free ? "Мимо · фріспін" : `Мимо · −${fmt(slLast.bet)} ₴`;
+    el.textContent = slLast.free ? `Мимо · ${slLast.freeCount > 1 ? `${slLast.freeCount} фріспінів` : "фріспін"}` : `Мимо · −${fmt(slLast.bet)} ₴`;
   }
 }
 
@@ -727,7 +734,7 @@ async function spinSlots(action) {
     if (el) { el.classList.remove("win"); el.innerHTML = stripHtml(); }
   }
   const started = Date.now();
-  const r = await act("sl", action, action === "spin" ? { bet: slBet } : {});
+  const r = await act("sl", action, action === "spin" ? { bet: slBet } : { count: slFree });
   const spin = r?.spin;
   if (!spin) {
     // refused or no connection: put the old symbols back
@@ -1240,6 +1247,8 @@ setInterval(() => {
 $panel.addEventListener("click", (e) => {
   const sb = e.target.closest("[data-slbet]");
   if (sb) { slBet = Number(sb.dataset.slbet); sessionStorage.setItem("slBet", slBet); haptic("tap"); render(); return; }
+  const sf = e.target.closest("[data-slfree]");
+  if (sf) { slFree = Number(sf.dataset.slfree); haptic("tap"); render(); return; }
   if (crashControls(e)) return;
   const rc = e.target.closest("[data-rlchip]");
   if (rc) { rlChip = Number(rc.dataset.rlchip); sessionStorage.setItem("rlChip", rlChip); haptic("tap"); render(); return; }

@@ -12,7 +12,6 @@ export const config = {
   dailyBonus: 1000,
   dailyFreeSpins: 10,
   bonusCooldownHours: 24,
-  freeSpinBet: 100, // a free spin plays like a 100 ₴ bet
   miniApp: {
     // The bot's Main Mini App (BotFather → Bot Settings → Configure Mini App).
     link: "https://t.me/casino_pivnoy_dep_bot",

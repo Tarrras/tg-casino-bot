@@ -1,8 +1,8 @@
 import { Bot, Context, GrammyError } from "grammy";
 import { config } from "./config.ts";
-import { upsertPlayer, deposit, claimBonus, useFreeSpin, groupLeaderboard } from "./players.ts";
+import { upsertPlayer, deposit, claimBonus, returnFreeSpins, useFreeSpins, groupLeaderboard } from "./players.ts";
 import { credit, debit, recordRound } from "./wallet.ts";
-import { decodeSlot, slotMultiplier, SLOT_DEFAULT, SLOT_MAX, SLOT_MIN } from "./slots.ts";
+import { decodeSlot, FREE_SPIN_BET, FREE_SPINS_MAX, freeSpinStake, parseFreeSpins, slotMultiplier, SLOT_DEFAULT, SLOT_MAX, SLOT_MIN } from "./slots.ts";
 import * as bj from "./blackjack.ts";
 import * as duel from "./duel.ts";
 import * as rl from "./roulette.ts";
@@ -165,7 +165,8 @@ const HELP =
   `/jackpot — 💎 джекпот групи: ${JACKPOT_RATE * 100}% кожної ставки в банк, щодня о ${DRAW_TIME} його отримує випадковий гравець\n` +
   `/duel 5000 — дуель на кубиках (відповіддю на повідомлення суперника або відкритий виклик)\n` +
   `бонус — щоденно ${fmt(config.dailyBonus)} ₴ + ${config.dailyFreeSpins} фріспінів\n` +
-  `/fs — фріспін у слотах (як ставка ${config.freeSpinBet} ₴)\n` +
+  `/fs — фріспін у слотах (як ставка ${FREE_SPIN_BET} ₴)\n` +
+  `/fs 10 — об'єднати 10 фріспінів в один спін зі ставкою ${fmt(freeSpinStake(10))} ₴ (/fs все — усі одразу)\n` +
   `/balance — твій баланс\n/top — лідери групи\n\n` +
   `Слоти: 7️⃣7️⃣7️⃣ ×20, три однакові ×7, дві 7️⃣ ×2.\n` +
   `Блекджек: блекджек платить 3:2, дилер стоїть на 17.`;
@@ -230,7 +231,7 @@ export function createBot() {
     if (r.ok) {
       const msg = await ctx.reply(
         `🎁 ${nameOf(ctx)}, бонус: +${uah(config.dailyBonus)} і +${config.dailyFreeSpins} фріспінів!\n` +
-          `Баланс: <b>${uah(r.balance)}</b>, фріспінів: ${r.freeSpins}. Крути: /fs`,
+          `Баланс: <b>${uah(r.balance)}</b>, фріспінів: ${r.freeSpins}. Крути: /fs або всі одразу: /fs все`,
         { parse_mode: "HTML" },
       );
       background(sendWinVideo(bot.api, ctx.chat!.id, msg.message_id));
@@ -256,13 +257,15 @@ export function createBot() {
   });
 
   // ---------- slots ----------
-  async function spin(ctx: Context, bet: number, free: { left: number } | null) {
+  async function spin(ctx: Context, bet: number, free: { count: number; left: number } | null) {
     const uid = ctx.from!.id;
     let dice;
     try {
       dice = await ctx.replyWithDice("🎰");
     } catch (e) {
-      if (!free) await credit(sql_, uid, bet); // refund if Telegram refused to roll
+      // refund if Telegram refused to roll
+      if (free) await returnFreeSpins(uid, free.count);
+      else await credit(sql_, uid, bet);
       throw e;
     }
     const value = dice.dice.value;
@@ -271,11 +274,11 @@ export function createBot() {
     const balance = payout > 0 ? await credit(sql_, uid, payout) : null;
     await recordRound(sql_, {
       telegramId: uid, chatId: ctx.chat!.id, game: "slots", bet, payout,
-      result: { value, reels: decodeSlot(value), mult, free: !!free },
+      result: { value, reels: decodeSlot(value), mult, free: !!free, ...(free && free.count > 1 && { freeCount: free.count }) },
     });
     await sleep(2200); // let the reels stop spinning before revealing the result
     const reels = decodeSlot(value).join(" | ");
-    const tag = free ? ` 🎟 (фріспін, лишилось ${free.left})` : "";
+    const tag = free ? ` 🎟 (${free.count > 1 ? `фріспіни ×${free.count}, ставка ${uah(bet)}` : "фріспін"}, лишилось ${free.left})` : "";
     const text = mult > 0
       ? `${mult >= 20 ? "🎉🎉🎉 ДЖЕКПОТ! " : "🎉 "}${nameOf(ctx)} виграє <b>${uah(payout)}</b> (×${mult})${tag}\n${reels}\nБаланс: ${uah(balance!)}`
       : `${nameOf(ctx)}: ${reels} — мимо${free ? "" : `, −${uah(bet)}`}${tag}`;
@@ -297,11 +300,21 @@ export function createBot() {
   });
 
   bot.command(["fs", "freespin"], async (ctx) => {
-    const left = await useFreeSpin(ctx.from!.id);
-    if (left === null) {
-      return ctx.reply(`${nameOf(ctx)}, фріспінів немає. Напиши «бонус», щоб отримати щоденні 🎁`, { parse_mode: "HTML" });
+    const have = (await upsertPlayer(ctx.from!, ctx.chat.id)).free_spins;
+    const count = parseFreeSpins(String(ctx.match ?? ""), have);
+    if (count === null) {
+      return ctx.reply(`Можна об'єднати від 1 до ${fmt(FREE_SPINS_MAX)} фріспінів. Наприклад: /fs 10 або /fs все`);
     }
-    await spin(ctx, config.freeSpinBet, { left });
+    const left = await useFreeSpins(ctx.from!.id, count);
+    if (left === null) {
+      return ctx.reply(
+        have > 0
+          ? `${nameOf(ctx)}, у тебе лише ${have} 🎟. Щоб поставити всі одразу: /fs все`
+          : `${nameOf(ctx)}, фріспінів немає. Напиши «бонус», щоб отримати щоденні 🎁`,
+        { parse_mode: "HTML" },
+      );
+    }
+    await spin(ctx, freeSpinStake(count), { count, left });
   });
 
   // ---------- blackjack ----------
