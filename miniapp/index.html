@@ -700,7 +700,7 @@ function renderSlots() {
   const freeBet = state.sl?.info?.freeSpinBet ?? 100;
   const freeMax = Math.min(free, state.sl?.info?.freeSpinsMax ?? 1);
   slFree = Math.max(1, Math.min(slFree, freeMax));
-  const freeRow = freeMax > 1 ? `<div class="hint">🎟 Скільки фріспінів об'єднати в один спін</div>
+  const freeRow = freeMax > 1 ? `<div class="hint" style="margin-top:8px">🎟 Скільки фріспінів об'єднати в один спін</div>
     <div class="row chips">${[...new Set([1, 5, 10, 50].filter((n) => n < freeMax).concat(freeMax))]
       .map((n) => `<button data-slfree="${n}" class="${n === slFree ? "sel" : ""}" ${dis}>${n === freeMax ? `Усі ${fmt(n)}` : n}</button>`).join("")}</div>` : "";
   $panel.hidden = false;
