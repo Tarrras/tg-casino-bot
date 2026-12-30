@@ -7,6 +7,8 @@ import { CARS } from "../../../miniapp/drive/garage.js";
 import { FULL_RACES, LATER, PRIZES } from "../../../miniapp/drive/rules.js";
 // @deno-types="./drivelib.d.ts"
 import { MAPS } from "../../../miniapp/drive/maps.js";
+// @deno-types="./drivelib.d.ts"
+import { CHAPTERS, stageById } from "../../../miniapp/drive/career.js";
 import { upsertPlayer } from "./players.ts";
 import { appLink } from "./tablelink.ts";
 import type { Reply, Who } from "./appgames.ts";
@@ -31,7 +33,8 @@ export async function renderDrive(chatId: number): Promise<{ text: string; keybo
       "🏎 <b>Жерсть, гонки без правил</b>",
       "",
       `${CARS.length} авто, ${MAPS.length} траси, тюнінг за гривні казино. Таранити, трощити й літати крізь лобове дозволено.`,
-      `Перше авто в подарунок. Перемога дає від ${fmt(PRIZES[0])} ₴, а що крутіше авто, то більший приз.`,
+      `Перше авто в подарунок. У кар'єрі ${CHAPTERS.length} ліг, і кожен бос ставить на кін своє авто.`,
+      `Перемога дає від ${fmt(PRIZES[0])} ₴, а що крутіше авто, то більший приз.`,
       ...(top.length ? ["", "<b>Найкращі водії групи</b>", ...top.map((p, i) => `${i + 1}. ${esc(p.first_name ?? "хтось")}: ${fmt(Number(p.won))} ₴, перемог ${p.wins} з ${p.races}`)] : []),
     ].join("\n"),
     keyboard: config.miniApp.enabled ? new InlineKeyboard().url("🏁 У гараж", await appLink(chatId, "dr")) : undefined,
@@ -51,6 +54,7 @@ export function driveApi(bot: Bot) {
       const r = await d.check(uid, id, body.tape);
       if (r.more || !r.result) return { more: r.more, alert: r.alert };
       if (r.result.beaten && chatId !== null) background(news(chatId, who.user.first_name, r.result));
+      if (r.result.trophy && chatId !== null) background(bossNews(chatId, who.user.first_name, r.result));
       return { result: r.result, ...(await view(uid, chatId)) };
     }
     await upsertPlayer(who.user, chatId ?? undefined);
@@ -60,7 +64,7 @@ export function driveApi(bot: Bot) {
     else if (action === "off") res = await d.takeOff(uid, str(body.car), str(body.slot));
     else if (action === "paint") res = await d.paint(uid, str(body.car), Number(body.color), Number(body.finish));
     else if (action === "start") {
-      const r = await d.start(uid, chatId, str(body.car), str(body.map));
+      const r = await d.start(uid, chatId, str(body.car), str(body.map), str(body.stage) || undefined);
       return r.run ? { run: r.run } : { alert: r.alert };
     } else if (action !== "enter") return { status: 400, error: "bad action" };
     return { done: res.ok, alert: res.alert, ...(await view(uid, chatId)) };
@@ -71,8 +75,16 @@ export function driveApi(bot: Bot) {
     return { garage, records, full: FULL_RACES, later: LATER };
   }
 
+  async function bossNews(chatId: number, name: string, r: d.Result) {
+    const league = CHAPTERS[stageById(r.stage)!.league];
+    await bot.api.sendMessage(chatId, `🏆 <b>${esc(name)}</b> проходить лігу «${esc(league.name)}» у кар'єрі «Жерсті». ${esc(league.boss.name)} віддає своє авто: ${esc(carName(r.trophy!))}.`, {
+      parse_mode: "HTML",
+      ...(config.miniApp.enabled ? { reply_markup: new InlineKeyboard().url("🏁 Моя кар'єра", await appLink(chatId, "dr")) } : {}),
+    });
+  }
+
   async function news(chatId: number, name: string, r: d.Result) {
-    await bot.api.sendMessage(chatId, `🏁 <b>${esc(name)}</b> забирає рекорд траси «${esc(mapName(r.map))}» у ${esc(r.beaten!)}: ${clock(r.time)} на ${esc(carName(r.car))}.`, {
+    await bot.api.sendMessage(chatId, `🏁 <b>${esc(name)}</b> забирає рекорд траси «${esc(mapName(r.map))}»: ${clock(r.time)}, авто ${esc(carName(r.car))}. Досі рекорд мав власника: ${esc(r.beaten!)}.`, {
       parse_mode: "HTML",
       ...(config.miniApp.enabled ? { reply_markup: new InlineKeyboard().url("🏁 Відібрати назад", await appLink(chatId, "dr")) } : {}),
     });
