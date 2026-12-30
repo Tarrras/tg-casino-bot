@@ -132,7 +132,8 @@ export const PAINT_PRICE = 1500, FINISHES = [["Глянець", 0], ["Метал
 /** The numbers the physics needs, for a car with its parts: { slot: part id } */
 export function specOf(car, parts = {}) {
   const s = { ...BASE, brake: car.mass * 12.5, ...car }; s.sag *= Math.max(1, s.tall / 1.5); s.travel *= Math.max(1, s.tall / 1.5); // tall cars have softer, longer springs
-  for (const [slot, id] of Object.entries(parts)) { const p = PARTS.get(`${slot}:${id}`); if (p) for (const [k, v] of Object.entries(p.fx)) if (k[0] === "+") s[k.slice(1)] += v; else s[k] *= v; }
+  for (const [slot, id] of Object.entries(parts).sort((a, b) => (a[0] < b[0] ? -1 : 1))) { // always in the same order: rounding depends on it
+    const p = PARTS.get(`${slot}:${id}`); if (p) for (const [k, v] of Object.entries(p.fx)) if (k[0] === "+") s[k.slice(1)] += v; else s[k] *= v; }
   s.torque *= 1.5; s.grip *= 1.4; s.brake *= 1.45; // everything is a bit stronger than in life: a phone race has to be quick
   s.ride = s.radius + (s.tall - s.radius) * 0.24; s.mid = s.base * s.cgBack + (car.shape?.over ?? 0.75) - s.len / 2; s.trip = Math.max(s.trip, 1 - s.track / (5.2 * s.ride)); const f = s.base * s.cgBack, r = f - s.base, x = s.track / 2; s.spots = [[x, f], [-x, f], [x, r], [-x, r]]; return s;
 }

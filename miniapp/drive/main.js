@@ -4,7 +4,8 @@ import { buildWorld, heightAt } from "./world.js";
 import { MAPS, SKIES } from "./maps.js";
 import { BRAKE, COUNTDOWN, GAS, HAND, NITRO, Race, RESET, TICK, Tape } from "./sim.js";
 import { CARS, FINISHES, PAINTS, PARTS, ratings, specOf, STYLING, TUNING } from "./garage.js";
-import { lineup, payFor } from "./rules.js";
+import { bank, dressedBy, me, paintPrice, part, REAL } from "./bank.js";
+import { classOf, FULL_RACES, lineup, payFor } from "./rules.js";
 import { TRACKS } from "./tracks.js";
 import { buildSky, grainTexture, Ground, Scenery, setHaze } from "./land.js";
 import { CarView, dummy } from "./carview.js";
@@ -19,8 +20,7 @@ let toastT; const toast = (t, ms = 2300) => { $("toast").textContent = t; $("toa
 const clock = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, "0")}`;
 const V = new THREE.Vector3(), V2 = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), wait = () => new Promise((r) => setTimeout(r, 20));
 
-// ---------- what the player owns (a trial version: kept on this phone, the money is not real) ----------
-const TRIAL = 2, me = store.get("drive.me", null) ?? { cash: 0, car: null, cars: {} }, save = () => store.set("drive.me", me); if (me.trial !== TRIAL) { me.trial = TRIAL; me.cash = 10000000; } // play money, enough to try every car
+// ---------- what the player owns (bank.js) and likes ----------
 const opt = store.get("drive.opt", { auto: true, cam: 0, sound: true, music: true }); opt.help ??= 2;
 const mine = (id) => me.cars[id];
 
@@ -38,9 +38,9 @@ async function loadMap(def) {
 }
 
 // ---------- garage ----------
-let part = 1; // the share of the prize this race pays (the server lowers it after many races a day)
 let state = "load", view = 0, tab = "cars", shown = null, tryOn = null, spinA = 0.7, spinV = 0, garageAt = new THREE.Vector3();
 const lookOf = (id) => { const o = mine(id), i = CARS.findIndex((c) => c.id === id), c = CARS[i]; return { color: o?.color ?? PAINTS[c.paint ?? (i * 5 + 15) % 16], finish: o?.finish ?? c.finish ?? 0, parts: { ...(o?.parts ?? c.kit ?? {}) } }; };
+dressedBy(lookOf);
 function park() { // the garage is a spot on the map, right on the start line
   const { road } = world, i = (road.start + 6) % road.n; garageAt.set(road.xs[i], 0, road.zs[i]); garageAt.y = heightAt(world, garageAt.x, garageAt.z);
 }
@@ -52,21 +52,24 @@ const still = (s) => ({ x: garageAt.x, y: garageAt.y + s.ride, z: garageAt.z, qx
 const TABS = [["cars", "Авто"], ["maps", "Траси"], ["paint", "Фарба"], ...STYLING.map((g) => [g.slot, g.title]), ...TUNING.map((g) => [g.slot, g.title])];
 let map = 0;
 function drawShop(spec) {
-  const car = CARS[view], own = mine(car.id), r = ratings(spec), base = own && tryOn?.part ? ratings(specOf(car, own.parts)) : null; $("title").querySelector("h1").textContent = car.name; $("title").querySelector("p").textContent = `${car.note ?? ""}${car.note ? ". " : ""}${Math.round((spec.torque / 1.5 * spec.redline) / 9549 * 1.156)} к. с., ${fmt(spec.mass)} кг, ${spec.awd > 0.2 ? "повний" : "задній"} привід`;
+  const car = CARS[view], own = mine(car.id), r = ratings(spec), base = own && tryOn?.part ? ratings(specOf(car, own.parts)) : null; $("title").querySelector("h1").textContent = car.name; $("title").querySelector("p").textContent = `${car.note ?? ""}${car.note ? ". " : ""}${Math.round((spec.torque / 1.5 * spec.redline) / 9549 * 1.156)} к. с., ${fmt(spec.mass)} кг, ${spec.awd > 0.2 ? "повний" : "задній"} привід. Клас ${classOf(spec).name}`;
   $("title").querySelector(".rate").innerHTML = [["Швидкість", "speed"], ["Розгін", "accel"], ["Зчеплення", "grip"], ["Міцність", "tough"]].map(([n, k]) => `<span>${n}</span><div class="bar"><i style="transform:scaleX(${r[k] / 100});${base && r[k] > base[k] ? "background:#8dd35f" : ""}"></i></div>`).join("");
   $("cash").textContent = `${fmt(me.cash)} ₴`; $("snd").innerHTML = `<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/>${snd.isOn() ? '<path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>' : '<path d="M17 9.5l5 5M22 9.5l-5 5"/>'}</svg>`;
   const shop = own && tab !== "cars" && tab !== "maps"; $("prev").hidden = $("next").hidden = tab !== "cars"; $("tabs").innerHTML = TABS.filter(([k]) => own || k === "cars" || k === "maps").map(([k, n]) => `<button data-tab="${k}" class="${k === tab ? "on" : ""}">${n}</button>`).join("");
   let html = ""; const g = [...STYLING, ...TUNING].find((x) => x.slot === tab);
   if (tab === "cars") html = CARS.map((c, i) => `<button class="card${i === view ? " on" : ""}${mine(c.id) ? " own" : ""}" data-car="${i}">${esc(c.name)}<small>${mine(c.id) ? "твоя" : `${fmt(c.price)} ₴`}</small></button>`).join("");
-  else if (tab === "maps") html = MAPS.map((m, i) => `<button class="card map${i === map ? " on" : ""}" data-map="${i}">${outline(m.id)}${esc(m.name)}<span>${esc(m.note)}</span></button>`).join("");
+  else if (tab === "maps") html = MAPS.map((m, i) => `<button class="card map${i === map ? " on" : ""}" data-map="${i}">${outline(m.id)}${esc(m.name)}<span>${me.records[m.id] ? `Рекорд: ${esc(me.records[m.id].name)}, ${clock(me.records[m.id].time)}` : esc(m.note)}</span></button>`).join("");
   else if (tab === "paint" && own) html = PAINTS.map((c) => `<button class="sw${(tryOn?.color ?? own.color) === c ? " on" : ""}" data-color="${c}" style="background:#${c.toString(16).padStart(6, "0")}" aria-label="Колір"></button>`).join("") + FINISHES.map(([n, p], i) => `<button class="card${(tryOn?.finish ?? own.finish) === i ? " on" : ""}" data-finish="${i}">${n}<small>${p ? `${fmt(p)} ₴` : "безплатно"}</small></button>`).join("");
   else if (g && own) html = `<button class="card${!own.parts[tab] && !tryOn?.part ? " on" : ""}" data-off="1">Без нічого<small></small></button>` + g.parts.map((p) => { const has = own.stock.includes(`${p.slot}:${p.id}`), sel = tryOn?.part ? tryOn.part === p : own.parts[tab] === p.id; return `<button class="card${sel ? " on" : ""}${has ? " own" : ""}" data-part="${p.id}">${esc(p.name)}<small>${own.parts[tab] === p.id ? "стоїть" : has ? "у гаражі" : `${fmt(p.price)} ₴`}</small></button>`; }).join("");
   if ($("cards").dataset.tab !== tab) $("cards").scrollLeft = 0; $("cards").dataset.tab = tab; $("cards").innerHTML = html; { const on = $("cards").querySelector(".on"), t = $("tabs").querySelector(".on"); if (on) $("cards").scrollLeft = on.offsetLeft - $("cards").offsetLeft - ($("cards").clientWidth - on.clientWidth) / 2; if (t) $("tabs").scrollLeft = t.offsetLeft - $("tabs").offsetLeft - ($("tabs").clientWidth - t.clientWidth) / 2; }
-  const buy = !own ? ["buyCar", "Купити авто", car.price] : tryOn?.part ? ["buyPart", own.stock.includes(`${tryOn.part.slot}:${tryOn.part.id}`) ? "Поставити" : "Поставити", own.stock.includes(`${tryOn.part.slot}:${tryOn.part.id}`) ? 0 : tryOn.part.price] : tryOn && shop ? ["paint", "Пофарбувати", paintPrice(own)] : null;
-  $("foot").innerHTML = `${buy ? `<button class="big ${own ? "alt" : ""}" data-do="${buy[0]}">${buy[1]}<small>${buy[2] ? `${fmt(buy[2])} ₴` : "безплатно"}</small></button>` : ""}${own ? `<button class="big" data-do="race">Гонка<small>${esc(MAPS[map].name)}</small></button>` : ""}`;
+  const buy = !own ? ["buyCar", "Купити авто", car.price] : tryOn?.part ? ["buyPart", own.stock.includes(`${tryOn.part.slot}:${tryOn.part.id}`) ? "Поставити" : "Поставити", own.stock.includes(`${tryOn.part.slot}:${tryOn.part.id}`) ? 0 : tryOn.part.price] : tryOn && shop ? ["paint", "Пофарбувати", paintPrice(own, tryOn.color, tryOn.finish)] : null;
+  $("foot").innerHTML = `${buy ? `<button class="big ${own ? "alt" : ""}" data-do="${buy[0]}">${buy[1]}<small>${buy[2] ? `${fmt(buy[2])} ₴` : "безплатно"}</small></button>` : ""}${own ? `<button class="big" data-do="race">Гонка<small>${esc(MAPS[map].name)}, перемога ${fmt(payFor(1, 0, specOf(car, own.parts), part()).prize)} ₴</small></button>` : ""}`;
 }
-const paintPrice = (own) => (tryOn?.color !== undefined && tryOn.color !== own.color ? 1500 : 0) + (tryOn?.finish !== undefined && tryOn.finish !== own.finish ? FINISHES[tryOn.finish][1] : 0);
-function spend(n) { if (me.cash < n) { toast(`Не вистачає ${fmt(n - me.cash)} ₴`); haptic("bad"); return false; } me.cash -= n; if (n) { snd.play("buy"); haptic("ok"); } return true; }
+let busy = false;
+/** One deal with the shop at a time. */
+async function deal(ask, money) {
+  if (busy) return; busy = true; $("foot").classList.add("busy"); const r = await ask; busy = false; $("foot").classList.remove("busy"); if (r.alert) toast(r.alert); if (r.done) { tryOn = null; if (money) { snd.play("buy"); haptic("ok"); } } else haptic("bad"); if (state === "home") showCar();
+}
 function wireGarage() {
   const go = (d) => { view = (view + d + CARS.length) % CARS.length; tryOn = null; tab = "cars"; snd.play("tap"); showCar(); }; $("prev").onclick = () => go(-1); $("next").onclick = () => go(1); $("back").onclick = () => { location.href = `index.html?menu=1${location.hash}`; }; $("back").hidden = !tg?.initData; // opened as a page of its own
   $("snd").onclick = () => { snd.unlock(); opt.sound = !snd.isOn(); snd.setOn(opt.sound); store.set("drive.opt", opt); showCar(); };
@@ -75,12 +78,12 @@ function wireGarage() {
     if (d.tab) { tab = d.tab; tryOn = null; if (tab !== "cars" && own) me.car = car.id; return showCar(); }
     if (d.car) { view = Number(d.car); tryOn = null; return showCar(); } if (d.map) { map = Number(d.map); return showCar(); }
     if (d.color) { tryOn = { ...tryOn, part: undefined, color: Number(d.color) }; return showCar(); } if (d.finish) { tryOn = { ...tryOn, part: undefined, finish: Number(d.finish) }; return showCar(); }
-    if (d.off) { delete own.parts[tab]; tryOn = null; save(); return showCar(); }
+    if (d.off) { if (own.parts[tab]) return deal(bank.off(car.id, tab)); tryOn = null; return showCar(); }
     if (d.part) { const p = PARTS.get(`${tab}:${d.part}`); tryOn = own.parts[tab] === p.id ? null : { part: p }; return showCar(); }
-    if (d.do === "buyCar" && spend(car.price)) { const l = lookOf(car.id); me.cars[car.id] = { color: l.color, finish: l.finish, parts: { ...car.kit }, stock: Object.entries(car.kit ?? {}).map(([k, v]) => `${k}:${v}`) }; me.car = car.id; save(); toast(`${car.name} тепер твоя`); showCar(); }
-    if (d.do === "buyPart") { const p = tryOn.part, key = `${p.slot}:${p.id}`, has = own.stock.includes(key); if (has || spend(p.price)) { if (!has) own.stock.push(key); own.parts[p.slot] = p.id; tryOn = null; save(); showCar(); } }
-    if (d.do === "paint" && spend(paintPrice(own))) { own.color = tryOn.color ?? own.color; own.finish = tryOn.finish ?? own.finish; tryOn = null; save(); showCar(); }
-    if (d.do === "race") { me.car = car.id; save(); begin(); }
+    if (d.do === "buyCar") return deal(bank.buy(car.id), true);
+    if (d.do === "buyPart") return deal(bank.fit(car.id, `${tryOn.part.slot}:${tryOn.part.id}`), true);
+    if (d.do === "paint") return deal(bank.paint(car.id, tryOn.color ?? own.color, tryOn.finish ?? own.finish), true);
+    if (d.do === "race" && !busy) { me.car = car.id; begin(); }
   };
   let px = null; $("gl").addEventListener("pointerdown", (e) => { snd.unlock(); if (state === "home") px = e.clientX; }); addEventListener("pointermove", (e) => { if (px === null) return; spinV = (e.clientX - px) * 0.011; spinA -= spinV; px = e.clientX; }); addEventListener("pointerup", () => { px = null; });
 }
@@ -89,14 +92,14 @@ async function home() {
 }
 
 // ---------- the race ----------
-let race = null, views = [], prev = [], cur = [], acc = 0, tape = null, seed = 1, entries = [], paused = false, camMode = opt.cam, shake = 0, body = null, endAt = 0, smashed = 0, combo = 0, comboT = 0, lastPlace = 0, slowmo = 0, fin = null;
+let run = null, race = null, views = [], prev = [], cur = [], acc = 0, tape = null, seed = 1, entries = [], paused = false, camMode = opt.cam, shake = 0, body = null, endAt = 0, smashed = 0, combo = 0, comboT = 0, lastPlace = 0, slowmo = 0, fin = null;
 const cam = { p: new THREE.Vector3(), l: new THREE.Vector3(), h: 0, fov: 62 }, SPOTS = [[6.1, 2.15], [8.4, 3.2], [0, 0]];
 /** What the screen needs to know about a car at one tick. */
 function snapOf(c, old) { const s = old ?? { w: [{}, {}, {}, {}] }; for (const k of ["x", "y", "z", "qx", "qy", "qz", "qw", "fx", "fy", "fz", "uy"]) s[k] = c[k]; c.wheels.forEach((w, i) => { const q = s.w[i]; q.c = w.c; q.turn = w.turn; q.spin = w.spin; }); s.burn = c.burn; s.brake = !!(c.keys & BRAKE); return s; }
 function clearRace() { for (const v of views) v.dispose(); views = []; race = null; rubble?.clear(); body = null; if (shown) { shown.dispose(); shown = null; } scenery?.restore(); }
 async function begin() {
-  const own = mine(me.car), car = CARS.find((c) => c.id === me.car); $("load").classList.remove("off"); $("loadText").textContent = "Виїжджаємо на траву…"; await wait(); if (MAPS[map] !== world?.def) await loadMap(MAPS[map]); clearRace();
-  seed = params.has("seed") ? Number(params.get("seed")) : (Math.random() * 2 ** 31) | 0; const spec = specOf(car, own.parts); entries = [{ name: tg?.initDataUnsafe?.user?.first_name ?? "Ти", car: car.id, parts: own.parts, color: own.color, finish: own.finish, spec, ai: null }, ...lineup(seed, spec, car)];
+  const car = CARS.find((c) => c.id === me.car); busy = true; state = "load"; /* nothing moves until every car is there */ $("load").classList.remove("off"); $("loadText").textContent = "Виїжджаємо на траву…"; const got = await bank.start(car.id, MAPS[map].id); busy = false; if (!got.run) { toast(got.alert, 4000); haptic("bad"); await home(); $("load").classList.add("off"); return; } run = got.run; const own = mine(car.id); if (MAPS[map] !== world?.def) await loadMap(MAPS[map]); clearRace();
+  seed = !REAL && params.has("seed") ? Number(params.get("seed")) : run.seed; const spec = specOf(car, own.parts); entries = [{ name: tg?.initDataUnsafe?.user?.first_name ?? "Ти", car: car.id, parts: own.parts, color: own.color, finish: own.finish, spec, ai: null }, ...lineup(seed, spec, car)];
   race = new Race(world, entries, { seed }); views = []; for (const e of entries) { views.push(new CarView(scene, CARS.find((c) => c.id === e.car), e.spec, e, { rich: quality > 1 && !e.ai })); await wait(); }
   prev = race.cars.map((c) => snapOf(c)); cur = race.cars.map((c) => snapOf(c)); tape = new Tape(); fin = null; acc = 0; paused = false; endAt = 0; smashed = 0; combo = 0; lastPlace = 0; shake = 0; slowmo = 0; zone = null; const c = race.cars[0]; cam.h = Math.atan2(c.fx, c.fz) + 2.2; cam.p.set(c.x + 9, c.y + 4, c.z + 9); cam.l.set(c.x, c.y, c.z);
   document.body.className = `racing${opt.auto ? " auto" : ""}`; state = "race"; snd.rock(false); $("pops").innerHTML = ""; $("load").classList.add("off"); for (const k in held) held[k] = false; steerTo(0);
@@ -189,10 +192,14 @@ function hud() {
   const g = $("map").getContext("2d"); g.clearRect(0, 0, 208, 208); g.drawImage(mapPic.c, 0, 0); for (let i = race.cars.length - 1; i >= 0; i--) { const o = race.cars[i]; g.fillStyle = i ? (o.wrecked ? "#555" : "#ff7a4d") : "#ffcf33"; g.strokeStyle = "#17130f"; g.lineWidth = 3; g.beginPath(); g.arc(...mapPic.at(o.x, o.z), i ? 6 : 9, 0, 7); g.fill(); g.stroke(); }
 }
 function results() {
-  const c = race.cars[0], { place, smash } = fin, pay = payFor(place, smash, views[0].spec, part); me.cash += pay.total; save(); lastRun = { seed, map: world.def.id, car: me.car, parts: entries[0].parts, tape: tape.runs, ticks: fin.ticks, time: c.done, place, smash, total: pay.total }; const title = place === 1 ? "Перемога" : place < 4 ? `${place} місце` : place === 8 ? "Останній, зате живий" : `${place} місце`;
-  const list = [...race.order].map((o, i) => `<div class="line${o.id ? "" : " me"}"><b>${i + 1}</b><span>${esc(entries[o.id].name)}, ${esc(CARS.find((q) => q.id === entries[o.id].car).name)}</span>${o.done ? clock(o.done * TICK) : o.wrecked ? "брухт" : "їде"}</div>`).join(""), box = $("sheet").firstElementChild;
-  box.innerHTML = `<h2 class="r">${title}</h2><p>Розтрощено речей: ${smashed}. Стан авто: ${Math.round(fin.health)}%</p>${list}<div style="height:10px"></div><div class="sum"><span>За місце</span><b>${fmt(pay.prize)} ₴</b></div><div class="sum"><span>За руйнування</span><b>${fmt(pay.bonus)} ₴</b></div><div class="sum t r"><span>Разом</span><span>+${fmt(pay.total)} ₴</span></div><div class="foot"><button class="big alt" data-o="home">Гараж</button><button class="big" data-o="again">Ще раз</button></div>`; $("sheet").classList.add("on"); snd.play("buy");
-  box.onclick = (e) => { const o = e.target.closest("[data-o]")?.dataset.o; if (!o) return; $("sheet").classList.remove("on"); o === "again" ? begin() : home(); };
+  const c = race.cars[0], { place, smash } = fin, spec = views[0].spec, mine = { ...payFor(place, smash, spec, run.part), place, smash }, ride = run, tapes = tape.runs; lastRun = { seed, map: world.def.id, car: me.car, parts: entries[0].parts, tape: tapes, ticks: fin.ticks, time: c.done, place, smash, total: mine.total }; const title = place === 1 ? "Перемога" : place === 8 ? "Останній, зате живий" : `${place} місце`;
+  const list = [...race.order].map((o, i) => `<div class="line${o.id ? "" : " me"}"><b>${i + 1}</b><span>${esc(entries[o.id].name)}, ${esc(CARS.find((q) => q.id === entries[o.id].car).name)}</span>${o.done ? clock(o.done * TICK) : o.wrecked ? "брухт" : "їде"}</div>`).join(""), box = $("sheet").firstElementChild, health = Math.round(fin.health), broken = smashed, cls = classOf(spec);
+  const draw = (pay, note, again) => { const off = pay === null && !again ? " disabled" : ""; box.innerHTML = `<h2 class="r">${title}</h2><p>Розтрощено речей: ${broken}. Стан авто: ${health}%</p>${list}<div style="height:10px"></div><div class="sum"><span>За місце, клас ${cls.name}</span><b>${pay ? `${fmt(pay.prize)} ₴` : "…"}</b></div><div class="sum"><span>За руйнування</span><b>${pay ? `${fmt(pay.bonus)} ₴` : "…"}</b></div><div class="sum t r"><span>Разом</span><span>${pay ? `+${fmt(pay.total)} ₴` : "…"}</span></div>${note ? `<p class="note">${esc(note)}</p>` : ""}<div class="foot">${again ? `<button class="big alt" data-o="home">Гараж</button><button class="big" data-o="send">Надіслати ще раз</button>` : `<button class="big alt" data-o="home"${off}>Гараж</button><button class="big" data-o="again"${off}>Ще раз</button>`}</div>`; };
+  const send = async () => {
+    draw(null, REAL ? "Судді передивляються заїзд…" : ""); const r = await bank.check(ride, tapes, mine); if (state !== "race" || run !== ride) return; if (r.lost) return draw(null, "Немає зв'язку. Заїзд збережено на телефоні, приз не пропаде.", true);
+    if (!r.result) return draw(undefined, r.alert); snd.play("buy"); haptic("ok"); const q = r.result; draw(q, q.record ? "Новий рекорд траси в групі!" : ride.part < 1 ? `Сьогодні вже було ${FULL_RACES} гонок, далі до півночі платять п'яту частину.` : "");
+  };
+  $("sheet").classList.add("on"); box.onclick = (e) => { const o = e.target.closest("[data-o]")?.dataset.o; if (!o) return; if (o === "send") return send(); $("sheet").classList.remove("on"); o === "again" ? begin() : home(); }; send();
 }
 let lastRun = null;
 
@@ -213,8 +220,8 @@ let capped = false;
 async function boot() {
   try { tg?.ready(); tg?.expand(); tg?.disableVerticalSwipes?.(); tg?.setHeaderColor?.("#17130f"); tg?.setBackgroundColor?.("#17130f"); if (tg?.isVersionAtLeast?.("8.0") && /android|ios/.test(tg.platform)) tg.requestFullscreen?.(); const ins = () => { const s = tg.safeAreaInset ?? {}, c = tg.contentSafeAreaInset ?? {}, r = document.documentElement.style; r.setProperty("--st", `${(s.top ?? 0) + (c.top ?? 0)}px`); r.setProperty("--sb", `${s.bottom ?? 0}px`); }; ins(); for (const e of ["safeAreaChanged", "contentSafeAreaChanged", "fullscreenChanged"]) tg?.onEvent?.(e, ins); } catch { /* an old client */ }
   await Promise.race([document.fonts?.load('20px "Russo One"', "Жерсть"), new Promise((r) => setTimeout(r, 1500))]).catch(() => {});
-  renderer = new THREE.WebGLRenderer({ canvas: $("gl"), antialias: true, powerPreference: "high-performance" }); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; camera = new THREE.PerspectiveCamera(60, 1, 0.12, 3600); quality = params.has("q") ? Number(params.get("q")) : store.get("drive.q", 2); snd.setOn(opt.sound); if (!me.car) me.car = CARS[0].id;
-  addEventListener("resize", resize); wireGarage(); wireInput(); await loadMap(MAPS[map]); await home(); last = performance.now(); requestAnimationFrame(loop); setTimeout(() => $("load").classList.add("off"), 60);
+  renderer = new THREE.WebGLRenderer({ canvas: $("gl"), antialias: true, powerPreference: "high-performance" }); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; camera = new THREE.PerspectiveCamera(60, 1, 0.12, 3600); quality = params.has("q") ? Number(params.get("q")) : store.get("drive.q", 2); snd.setOn(opt.sound); 
+  addEventListener("resize", resize); wireGarage(); wireInput(); const door = bank.enter(); await loadMap(MAPS[map]); let got = await door; while (!got.ok) { $("loadText").innerHTML = `${esc(got.alert ?? "Казино не відповідає")}<br><button class="big" style="margin-top:14px;padding:0 26px">Ще раз</button>`; await new Promise((r) => { $("loadText").querySelector("button").onclick = r; }); $("loadText").textContent = "Стукаємо в гараж…"; got = await bank.enter(); } $("trial").hidden = REAL; await home(); if (got.paid) toast(`Минулу гонку зараховано: +${fmt(got.paid.total)} ₴`, 4500); last = performance.now(); requestAnimationFrame(loop); setTimeout(() => $("load").classList.add("off"), 60);
 }
 if (params.has("dev")) window.drive = { mem: () => ({ ...renderer.info.memory, programs: renderer.info.programs.length }), get race() { return race; }, get lastRun() { return lastRun; }, get info() { return renderer.info.render; }, get q() { return quality; }, me, begin, home, held, step: (dt) => stepRace(dt), get state() { return state; }, get views() { return views; }, THREE, get renderer() { return renderer; }, get scene() { return scene; }, get camera() { return camera; }, world: () => world, setMap: (i) => { map = i; }, set paused(v) { paused = v; }, endNow: () => results() };
 boot();

@@ -71,10 +71,10 @@ export function driveApi(bot: Bot) {
     return { garage, records, full: FULL_RACES, later: LATER };
   }
 
-  const news = async (chatId: number, name: string, r: d.Result) => {
+  async function news(chatId: number, name: string, r: d.Result) {
     await bot.api.sendMessage(chatId, `🏁 <b>${esc(name)}</b> забирає рекорд траси «${esc(mapName(r.map))}» у ${esc(r.beaten!)}: ${clock(r.time)} на ${esc(carName(r.car))}.`, {
       parse_mode: "HTML",
       ...(config.miniApp.enabled ? { reply_markup: new InlineKeyboard().url("🏁 Відібрати назад", await appLink(chatId, "dr")) } : {}),
     });
-  };
+  }
 }
