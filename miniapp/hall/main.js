@@ -524,7 +524,7 @@ async function toggleMic() {
   if (!room) { toast("Голос працює, коли заходиш у зал із групи"); return; }
   if (voice.stream) { voice.stop(); micUi(false); return; }
   if (!Voice.supported) { toast("Цей Telegram не дає доступу до мікрофона. Онови застосунок"); return; }
-  try { await voice.start(); micUi(true); toast("Тебе чують ті, хто поруч"); }
+  try { await voice.start(); micUi(true); toast("Тебе чує весь зал, а хто ближче, той гучніше"); }
   catch (e) { micUi(false); toast(e?.name === "NotAllowedError" ? "Дозволь Telegram мікрофон у налаштуваннях телефону" : "Мікрофон недоступний"); }
 }
 function micUi(v) { $("bMic").classList.toggle("live", v); room?.update({ mic: v }); }
@@ -612,7 +612,7 @@ async function start() {
     room = new Room(SUPABASE_URL, SUPABASE_KEY, r.hall.topic, roomEvents);
     voice = new Voice(room, (sid, l) => { const a = sid ? people.get(sid)?.a : player; if (a) a.talk = Math.max(a.talk, l); });
     voice.onEnded = () => micUi(false);
-    let told = 0; voice.onFail = (sid) => { if (performance.now() - told < 8000) return; told = performance.now(); toast(`${people.get(sid)?.a.name ?? "Хтось"} тебе не чує: мережа не пускає прямий зв'язок`); };
+    voice.onSilent = () => toast("Мікрофон увімкнено, але він мовчить. Вимкни й увімкни його ще раз", 5000);
     for (const [g, topic] of Object.entries(r.topics ?? {})) room.watch(topic, () => pull(g));
     pull("rc");
     // take a seat in the room already now: the curtain shows who is inside
