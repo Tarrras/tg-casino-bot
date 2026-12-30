@@ -30,6 +30,7 @@ export function datan2(y, x) {
 export function rng(seed) {
   let a = seed | 0;
   const f = () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  f.save = () => a; f.load = (v) => { a = v | 0; };
   f.range = (lo, hi) => lo + (hi - lo) * f();
   f.int = (n) => Math.floor(f() * n);
   f.pick = (list) => list[Math.floor(f() * list.length)];

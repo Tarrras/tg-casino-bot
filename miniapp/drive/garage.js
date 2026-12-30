@@ -127,7 +127,7 @@ export const STYLING = [
 ];
 export const PARTS = new Map([...TUNING, ...STYLING].flatMap((g) => g.parts.map((p) => [`${p.slot}:${p.id}`, p])));
 export const PAINTS = [0xf2f0ea, 0x15161a, 0x7d8288, 0xb3121d, 0xe2552a, 0xf0a30a, 0xf3d21b, 0x7fc41c, 0x1d7a3a, 0x0f8f8a, 0x2d7fd6, 0x1b2f86, 0x5a2b91, 0xd8499b, 0x6b4026, 0xc9b98a];
-export const FINISHES = [["Глянець", 0], ["Металік", 4000], ["Мат", 7000], ["Хром", 35000], ["Перламутр", 28000]];
+export const PAINT_PRICE = 1500, FINISHES = [["Глянець", 0], ["Металік", 4000], ["Мат", 7000], ["Хром", 35000], ["Перламутр", 28000]];
 
 /** The numbers the physics needs, for a car with its parts: { slot: part id } */
 export function specOf(car, parts = {}) {

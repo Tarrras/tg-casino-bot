@@ -6,13 +6,22 @@ import { CARS, specOf } from "./garage.js";
 import { lineup, payFor } from "./rules.js";
 
 export const LONGEST = 60 * 60 * 8;
-/** run: { map, seed, car, parts, tape: [[steer, keys, ticks], …] } */
-export function replay(run) {
-  const def = mapById(run.map), car = CARS.find((c) => c.id === run.car); if (!def || !car || !Array.isArray(run.tape)) return null;
-  const spec = specOf(car, run.parts), race = new Race(buildWorld(def), [{ spec, ai: null }, ...lineup(run.seed, spec)], { seed: run.seed }), me = race.cars[0]; let t = 0;
+/** The length of a tape in ticks, or 0 if it is not a tape. */
+export function tapeTicks(tape) {
+  if (!Array.isArray(tape) || tape.length > LONGEST) return 0; let t = 0;
+  for (const r of tape) { if (!Array.isArray(r) || r.length !== 3 || !Number.isInteger(r[0]) || Math.abs(r[0]) > 127 || !Number.isInteger(r[1]) || r[1] < 0 || r[1] > 31 || !Number.isInteger(r[2]) || r[2] < 1) return 0; t += r[2]; if (t > LONGEST) return 0; } return t;
+}
+let last = null; const worldOf = (def) => { if (last?.def !== def) last = buildWorld(def); return last; }; // a worker often gets the next piece of the same race
+/** run: { map, seed, car, parts, tape: [[steer, keys, ticks], …], part }. from: what the piece before gave as `state`; most: ticks in this piece.
+ *  Gives null for nonsense, { state } when there is more to do, else the result. */
+export function replay(run, from = null, most = Infinity) {
+  const def = mapById(run.map), car = CARS.find((c) => c.id === run.car); if (!def || !car || !tapeTicks(run.tape)) return null;
+  const spec = specOf(car, run.parts), race = new Race(worldOf(def), [{ spec, ai: null }, ...lineup(run.seed, spec, car)], { seed: run.seed }), me = race.cars[0]; if (from) race.load(from);
+  const start = race.tick, end = (place) => ({ place, ticks: race.tick, time: me.done, smash: me.smash, health: me.health, print: print(race), ...payFor(place, me.smash, spec, run.part) }); let t = 0;
   for (const r of run.tape) {
-    if (!Array.isArray(r) || !Number.isInteger(r[0]) || Math.abs(r[0]) > 127 || !Number.isInteger(r[1]) || r[1] < 0 || r[1] > 31 || !Number.isInteger(r[2]) || r[2] < 1) return null;
-    for (let i = 0; i < r[2]; i++) { if (++t > LONGEST) return null; race.step(r[0], r[1]); race.events.length = 0; if (me.done) { const place = race.result.indexOf(0) + 1; return { place, ticks: t, time: me.done, smash: me.smash, health: me.health, print: print(race), ...payFor(place, me.smash) }; } }
+    if (t + r[2] <= start) { t += r[2]; continue; }
+    for (let i = Math.max(0, start - t); i < r[2]; i++) { if (race.tick - start >= most) return { state: race.save(), ticks: race.tick }; race.step(r[0], r[1]); race.events.length = 0; if (me.done) return end(race.result.indexOf(0) + 1); }
+    t += r[2];
   }
-  return { place: 0, ticks: t, time: 0, smash: me.smash, health: me.health, print: print(race), prize: 0, bonus: 0, total: 0 };
+  return end(0);
 }

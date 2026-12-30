@@ -55,6 +55,8 @@ export class Car {
   }
 }
 
+// JSON keeps every bit of a number except for these four.
+const ODD = { "-0": -0, NaN: NaN, Infinity: Infinity, "-Infinity": -Infinity }, pack = (o) => JSON.stringify(o, (k, v) => (typeof v === "number" && (!Number.isFinite(v) || Object.is(v, -0)) ? `#${Object.is(v, -0) ? "-0" : v}` : v)), unpack = (t) => JSON.parse(t, (k, v) => (typeof v === "string" && v[0] === "#" ? ODD[v.slice(1)] : v));
 const g0 = {}, P = [0, 0];
 export class Race {
   /** entries: [{ spec, ai: null | { skill, wild } }], the player is the first one. */
@@ -70,6 +72,9 @@ export class Race {
       return c;
     });
   }
+  /** The race as plain data, and back: the server replays it in pieces, a request at a time. World and specs are built anew. */
+  save() { const skip = new Set(["spec", "plan", "hint", "hintFor", "place_"]); return pack({ tick: this.tick, R: this.R.save(), result: this.result, broken: [...this.broken.keys()].filter((i) => this.broken[i]), cars: this.cars.map((c) => Object.fromEntries(Object.entries(c).filter(([k]) => !skip.has(k)))) }); }
+  load(text) { const s = unpack(text); this.tick = s.tick; this.R.load(s.R); this.result = s.result; for (const i of s.broken) this.broken[i] = 1; this.cars.forEach((c, i) => Object.assign(c, s.cars[i])); return this; }
   emit(e) { if (this.events.length < 400) this.events.push(e); }
 
   /** One tick (1/60 s). steer: -127 (right) .. 127 (left), keys: GAS | BRAKE | HAND | NITRO | RESET */
