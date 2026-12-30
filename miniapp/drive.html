@@ -33,7 +33,7 @@
   .pedal { position: absolute; pointer-events: auto; touch-action: none; border-radius: 20px; background: rgba(23, 19, 15, .5); border: 1.5px solid var(--line); display: grid; place-items: center; text-align: center; font-weight: 700; font-size: 12.5px; } .pedal.on { background: rgba(246, 239, 226, .85); color: var(--ink); }
   #pGas { right: var(--r); bottom: calc(var(--bot) + 14px); width: 82px; height: 104px; } #pBrake { right: calc(var(--r) + 92px); bottom: calc(var(--bot) + 14px); width: 82px; height: 74px; } #pNos { right: var(--r); bottom: calc(var(--bot) + 128px); width: 82px; height: 70px; border-color: var(--nos); color: #cfe9ff; } #pHand { right: calc(var(--r) + 92px); bottom: calc(var(--bot) + 98px); width: 82px; height: 60px; } #pNos.on { background: var(--nos); color: #04203a; }
   body.auto #pGas { display: none; } body.auto #pNos { bottom: calc(var(--bot) + 14px); height: 92px; } body.auto #pHand { bottom: calc(var(--bot) + 98px); } body.auto #pBrake { height: 74px; }
-  @media (orientation: portrait) { #pops { top: 21%; } #count { top: 20%; } } @media (hover: hover) and (pointer: fine) { .pedal, #knob, .pad { display: none; } }
+  @media (orientation: portrait) { #pops { top: 27%; } #count { top: 20%; } } @media (hover: hover) and (pointer: fine) { .pedal, #knob, .pad { display: none; } }
 
   /* ---- garage ---- */
   .garage { position: fixed; inset: 0; z-index: 20; pointer-events: none; opacity: 0; transition: opacity .3s; } body.home .garage { opacity: 1; } body:not(.home) .garage * { pointer-events: none !important; }
@@ -53,7 +53,7 @@
   @media (prefers-reduced-motion: reduce) { #pops div { animation-duration: 1.5s; } }
   #trial { position: fixed; right: 66px; top: calc(var(--top) + 44px); font-size: 11px; opacity: .8; z-index: 21; pointer-events: none; text-shadow: 0 1px 4px #000; } body:not(.home) #trial { display: none; }
   #title p { max-width: calc(100vw - 40px); }
-  #zone { position: absolute; left: 0; right: 0; top: calc(var(--top) + 92px); text-align: center; font: 26px "Russo One", sans-serif; opacity: 0; text-shadow: 0 2px 12px rgba(0, 0, 0, .8); } #zone.on { animation: zone 2.8s both; } @keyframes zone { 0% { opacity: 0; transform: translateY(14px); } 14%, 70% { opacity: 1; transform: none; } 100% { opacity: 0; } } @media (orientation: landscape) { #zone { top: calc(var(--top) + 6px); } }
+  #zone { position: absolute; left: 0; right: 0; top: calc(var(--top) + 158px); text-align: center; font: 26px "Russo One", sans-serif; opacity: 0; text-shadow: 0 2px 12px rgba(0, 0, 0, .8); } #zone.on { animation: zone 2.8s both; } @keyframes zone { 0% { opacity: 0; transform: translateY(14px); } 14%, 70% { opacity: 1; transform: none; } 100% { opacity: 0; } } @media (orientation: landscape) { #zone { top: calc(var(--top) + 6px); } }
 </style>
 </head>
 <body>

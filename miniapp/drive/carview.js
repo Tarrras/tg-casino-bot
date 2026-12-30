@@ -74,5 +74,5 @@ export class CarView {
   }
   /** Parts that can't hold on any more: returns them, ready to fly. */
   shed(zone, all = false) { const out = []; for (const l of this.loose) if (!l.off && (all || (zone[l.zone] > l.limit))) { l.off = true; this.body.remove(l.o); out.push(l); } return out; }
-  dispose() { const { scene } = this; this.lod(false); scene.remove(this.group, this.blob); if (this.neon) scene.remove(this.neon); this.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); for (const m of Object.values(this.mats)) m.dispose(); }
+  dispose() { const { scene } = this; this.lod(false); scene.remove(this.group, this.blob); if (this.neon) { scene.remove(this.neon); this.neon.geometry?.dispose(); this.neon.material?.map?.dispose(); this.neon.material?.dispose(); } this.blob.geometry.dispose(); this.blob.material.dispose(); this.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); for (const m of Object.values(this.mats)) m.dispose(); }
 }

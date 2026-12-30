@@ -41,7 +41,7 @@ export function buildSky(scene, renderer, sky, noise) {
   // What shiny things mirror: the same sky with the ground under it.
   const s2 = new THREE.Scene(), m2 = mat.clone(); m2.uniforms = { t: { value: 0 }, map: { value: noise }, soft: { value: 0 } }; m2.toneMapped = false; m2.vertexShader = "varying vec3 p; void main() { p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }";
   s2.add(new THREE.Mesh(new THREE.SphereGeometry(20, 40, 24), m2)); const spot = new THREE.Mesh(new THREE.SphereGeometry(1.1, 12, 8), new THREE.MeshBasicMaterial({ color: C(sky.sunColor).multiplyScalar(14) })); spot.position.copy(dir).multiplyScalar(18); s2.add(spot);
-  const pm = new THREE.PMREMGenerator(renderer), env = pm.fromScene(s2, 0.012, 0.1, 100).texture; pm.dispose(); scene.environment = env; scene.environmentIntensity = 0.7 * sky.fill; scene.fog = new THREE.Fog(sky.horizon, 1, 1000); scene.add(dome);
+  const pm = new THREE.PMREMGenerator(renderer), rt = pm.fromScene(s2, 0.012, 0.1, 100), env = rt.texture; pm.dispose(); scene.environment = env; scene.userData.junk = [rt]; scene.environmentIntensity = 0.7 * sky.fill; scene.fog = new THREE.Fog(sky.horizon, 1, 1000); scene.add(dome);
   const sun = new THREE.DirectionalLight(sky.sunColor, sky.power); sun.dir = dir; sun.castShadow = true; Object.assign(sun.shadow.camera, { left: -48, right: 48, top: 48, bottom: -48, near: 10, far: 320 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = 0.05; sun.shadow.bias = -0.0004; scene.add(sun, sun.target);
   const hemi = new THREE.HemisphereLight(C(sky.zenith).lerp(C(sky.horizon), 0.45), sky.ground, 0.35 * sky.fill); scene.add(hemi); renderer.toneMappingExposure = sky.exposure;
   return { dome, sun, env, update(t) { mat.uniforms.t.value = t; } };
@@ -68,7 +68,8 @@ export class Ground {
     for (const p of w.props) if (p.p.hard && p.type !== "rock") { const gx = Math.round((p.x + HALF) / CELL), gz = Math.round((p.z + HALF) / CELL), c = gz * N + gx; nd[c * 4 + 3] = Math.max(90, nd[c * 4 + 3] - 70); } // darker under trees
     const tex = (d, f, t, lin) => { const q = new THREE.DataTexture(d, N, N, f, t); q.magFilter = q.minFilter = lin ? THREE.LinearFilter : THREE.NearestFilter; q.needsUpdate = true; return q; };
     const tn = tex(nd, THREE.RGBAFormat, THREE.UnsignedByteType, true), tr = tex(rd, THREE.RGFormat, THREE.HalfFloatType, true), th = tex(w.H, THREE.RedFormat, THREE.FloatType, false);
-    const g = bio.grass, f = bio.fields, mat = new THREE.MeshLambertMaterial(), kind = def.road;
+    this.dispose = () => { for (const t of [tn, tr, th]) t.dispose(); };
+    const g = bio.grass, f = bio.fields, mat = new THREE.MeshLambertMaterial(), kind = def.road; mat.customProgramCacheKey = () => `ground ${def.id}`; // the colours are written into the shader
     mat.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, { tN: { value: tn }, tR: { value: tr }, tH: { value: th }, tG: { value: grain } });
       s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec3 spot; uniform highp sampler2D tH; varying vec2 vW;")
@@ -172,7 +173,7 @@ const sway = (mat, time) => { mat.onBeforeCompile = (s) => { s.uniforms.time = t
   s.fragmentShader = s.fragmentShader.replace("#include <normal_fragment_begin>", "vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal; float faceDirection = 1.0;"); }; return mat; };
 
 /** Vertex colours above 1 are lamps and windows: dark glass by day, their own light when the lights are on. */
-export const glow = (mat, lights) => { mat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace("#include <color_fragment>", `vec3 lamp = vec3(0.0); if (min(vColor.r, min(vColor.g, vColor.b)) > 1.0) { lamp = (vColor.rgb - 1.0) * ${num(lights * 0.62)}; diffuseColor.rgb = mix((vColor.rgb - 1.0) * 0.35 + vec3(0.03, 0.045, 0.06), vec3(0.02), ${num(lights)}); } else diffuseColor.rgb *= vColor.rgb;`).replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += lamp;"); }; return mat; };
+export const glow = (mat, lights) => { mat.customProgramCacheKey = () => `glow ${lights}`; mat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace("#include <color_fragment>", `vec3 lamp = vec3(0.0); if (min(vColor.r, min(vColor.g, vColor.b)) > 1.0) { lamp = (vColor.rgb - 1.0) * ${num(lights * 0.62)}; diffuseColor.rgb = mix((vColor.rgb - 1.0) * 0.35 + vec3(0.03, 0.045, 0.06), vec3(0.02), ${num(lights)}); } else diffuseColor.rgb *= vColor.rgb;`).replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += lamp;"); }; return mat; };
 
 /** Many copies of one shape, of which only the near ones are drawn. */
 class Herd {
@@ -200,7 +201,7 @@ export class Scenery {
         const items = list.map((o) => { const s = o.s * (o.type === "sapling" ? 0.42 : 1), it = { x: o.x, z: o.z, m: mtx(o.x, o.y - 0.1, o.z, o.turn, s, s * R.range(0.9, 1.12)), tint: base.clone().offsetHSL(R.range(-0.025, 0.02), R.range(-0.08, 0.05), R.range(-0.045, 0.045)) }; this.of.set(o.id, it); return it; });
         const near = new Herd(scene, [[leaves, lm], [trunk, solid]], items, { far: 150 }); near.meshes[1].instanceColor = null; this.herds.push(near);
         // Far away a tree is two crossed pictures of itself.
-        const pic = snap(renderer, trunk, leaves, map, K), pg = new THREE.PlaneGeometry(pic.w, pic.h); pg.translate(0, pic.h / 2, 0); const p2 = pg.clone(); p2.rotateY(PI / 2); const cross = THREE.mergeGeometries([pg, p2]), nn = cross.attributes.normal; for (let i = 0; i < nn.count; i++) nn.setXYZ(i, 0.25, 0.9, 0.25);
+        const pic = snap(renderer, trunk, leaves, map, K); scene.userData.junk.push(pic.rt); const pg = new THREE.PlaneGeometry(pic.w, pic.h); pg.translate(0, pic.h / 2, 0); const p2 = pg.clone(); p2.rotateY(PI / 2); const cross = THREE.mergeGeometries([pg, p2]), nn = cross.attributes.normal; for (let i = 0; i < nn.count; i++) nn.setXYZ(i, 0.25, 0.9, 0.25);
         this.herds.push(new Herd(scene, [[cross, sway(new THREE.MeshLambertMaterial({ map: pic.map, alphaTest: 0.35, side: THREE.DoubleSide }), { value: 0 })]], items, { near: 150, far: 1500, shadow: false, receive: false }));
       } else {
         const geo = SHAPES[type](Number(kind) || 0), tints = type === "cliff" || type === "rock" ? [bio.rock] : TINTS[type]; this.shapes[type] = geo; const items = list.map((o) => { const it = { x: o.x, z: o.z, m: mtx(o.x, o.y, o.z, Math.atan2(o.sin, o.cos)), tint: tints ? C(tints[o.look % tints.length]) : undefined }; this.of.set(o.id, it); return it; });
@@ -248,6 +249,6 @@ export class Scenery {
 /** A picture of a tree from the side, for the far ones. */
 function snap(renderer, trunk, leaves, map, K) {
   const w = K.h * 0.85, h = K.h * 1.04, rt = new THREE.WebGLRenderTarget(160, 192, { colorSpace: THREE.SRGBColorSpace, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), s = new THREE.Scene(), cam = new THREE.OrthographicCamera(-w / 2, w / 2, h, 0, 0.1, 100); cam.position.z = 50;
-  s.add(new THREE.Mesh(leaves, new THREE.MeshBasicMaterial({ map, alphaTest: 0.4, side: THREE.DoubleSide, vertexColors: true })), new THREE.Mesh(trunk, new THREE.MeshBasicMaterial({ vertexColors: true }))); const tm = renderer.toneMapping, c = new THREE.Color(), al = renderer.getClearAlpha(); renderer.getClearColor(c); renderer.toneMapping = THREE.NoToneMapping; renderer.setClearColor(0x808080, 0); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(s, cam); renderer.setRenderTarget(null); renderer.setClearColor(c, al); renderer.toneMapping = tm; return { map: rt.texture, w, h };
+  s.add(new THREE.Mesh(leaves, new THREE.MeshBasicMaterial({ map, alphaTest: 0.4, side: THREE.DoubleSide, vertexColors: true })), new THREE.Mesh(trunk, new THREE.MeshBasicMaterial({ vertexColors: true }))); const tm = renderer.toneMapping, c = new THREE.Color(), al = renderer.getClearAlpha(); renderer.getClearColor(c); renderer.toneMapping = THREE.NoToneMapping; renderer.setClearColor(0x808080, 0); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(s, cam); renderer.setRenderTarget(null); renderer.setClearColor(c, al); renderer.toneMapping = tm; return { map: rt.texture, rt, w, h };
 }
 export { C, mtx, SKIES, PROPS, Kit, SHAPES };

@@ -197,7 +197,7 @@ function placeProps(w, R) {
     let x, z; const near = i < bio.trees * 0.5;
     if (near) { const j = R.int(n), thick = PLACES[w.zoneAt(j).key].trees; if (thick < 1 ? R() > thick : false) continue; const d = (hw + 7 + R() * R() * (thick > 1 ? 55 : 75)) * (R() < 0.5 ? 1 : -1); x = road.xs[j] + road.tz[j] * d; z = road.zs[j] - road.tx[j] * d; if (thick > 1 && R() < (thick - 1) * 0.5) i -= 0.6; }
     else { x = R.range(-HALF + 20, HALF - 20); z = R.range(-HALF + 20, HALF - 20); if (noise2(x / 130, z / 130, w.S + 5) < 0.12) continue; }
-    if (Math.abs(nearRoad(w, x, z)) < hw + 5.5 || big.some((b) => (b.x - x) ** 2 + (b.z - z) ** 2 < (b.reach + 3) ** 2)) continue; const y = heightAt(w, x, z); if (bio.sea !== undefined && y < bio.sea + 0.8) continue;
+    if (Math.abs(nearRoad(w, x, z)) < hw + 8 || big.some((b) => (b.x - x) ** 2 + (b.z - z) ** 2 < (b.reach + 3) ** 2)) continue; const y = heightAt(w, x, z); if (bio.sea !== undefined && y < bio.sea + 0.8) continue;
     const s = R.range(0.75, 1.35), young = R() < 0.2, p = young ? PROPS.sapling : PROPS.tree; out.push({ type: young ? "sapling" : "tree", kind: R.pick(bio.tree), x, z, y, sin: 0, cos: 1, p, id: out.length, s, turn: R() * TAU });
   }
   // Nothing inside a building, nothing on a ramp.

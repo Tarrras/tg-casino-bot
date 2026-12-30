@@ -8,7 +8,7 @@ const NAMES = ["Вітьок", "Баба Галя", "Степан Гальмо",
 export function lineup(seed, spec) {
   const R = rng(seed), names = [...NAMES], out = [];
   for (let i = 1; i < FIELD; i++) {
-    const car = CARS[R.int(CARS.length)], parts = {}; for (const g of STYLING) if (R() < (g.slot === "rims" ? 0.8 : 0.28)) parts[g.slot] = R.pick(g.parts).id; const s = specOf(car, parts), k = R.range(0.86, 1.04);
+    const car = CARS[R.int(CARS.length)], parts = { ...car.kit }; for (const g of STYLING) if (R() < (g.slot === "rims" ? 0.8 : 0.28)) parts[g.slot] = R.pick(g.parts).id; const s = specOf(car, parts), k = R.range(0.86, 1.04);
     // Any car can be a match for any other: its engine and tyres are brought near the player's.
     s.torque = ((spec.torque * spec.redline) / spec.mass) * s.mass / s.redline * k; s.grip = spec.grip * R.range(0.95, 1.02); s.drag = spec.drag; s.down = spec.down; s.final = spec.final * (s.radius / spec.radius) * (s.redline / spec.redline); s.gears = spec.gears; s.brake = (spec.brake / spec.mass) * s.mass;
     out.push({ name: names.splice(R.int(names.length), 1)[0], car: car.id, parts, color: R.pick(PAINTS), finish: R.int(FINISHES.length - 1) % 3, spec: s, ai: { skill: 0.8 + 0.17 * R(), wild: R.range(0.15, 0.95) } });

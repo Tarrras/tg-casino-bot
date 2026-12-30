@@ -104,6 +104,12 @@ export function buildBody(car, spec) {
       if (j >= 1 && j < 3 && u > uc + (uw - uc) * 0.3 && !pil.some(([p, w]) => Math.abs(u - p) < w) && u < (s.quarter ? ub - (ub - ue) * 0.35 : last)) return van && u > van * L ? "paint" : "glass"; return "paint";
     }, (u, j, m) => (m === "dark" ? [0.02, 0.02, 0.022] : WHITE));
   }
+  // An open car: the frame of the windscreen, and hoops instead of a roof, which hold whatever goes on top.
+  else {
+    loft(skin, at, cl.filter((u) => u <= uw + 0.001), at.cabin, (u, j) => (u > uc + 0.03 && u < uw - 0.03 && j >= 6 ? "glass" : j >= 5 || u > uw - 0.05 ? "dark" : null), () => [0.02, 0.02, 0.022]);
+    for (const u of [ue, lerp(ue, ub, 0.4)]) { const x = W * s.roofW * 0.9, y1 = at.roof(Math.min(u, ue)) + y0 - 0.03, y2 = at.top(u) + y0 - 0.05; skin.pair((q) => skin.cyl("metal", 0x9a9da3, [q * x, (y1 + y2) / 2, z(u)], [0.022, 0.022, y1 - y2, 8])); skin.cyl("metal", 0x9a9da3, [0, y1, z(u)], [0.022, 0.022, x * 2, 8], [0, 0, Math.PI / 2]); }
+    skin.pair((q) => skin.cyl("metal", 0x9a9da3, [q * W * s.roofW * 0.88, H + y0 - 0.045, z((uw + ue) / 2)], [0.018, 0.018, ue - uw, 8], [Math.PI / 2, 0, 0]));
+  }
   // Inside: two seats, the wheel.
   const seatU = (uw + ue) / 2 - 0.12, belt = Math.min(at.top(seatU), H - 0.62) + y0; skin.pair((q) => { skin.box("dark", 0x2a2523, [q * W * 0.42, belt + 0.02, z(seatU + 0.36)], [0.46, 0.56, 0.13], [-0.2, 0, 0], 0.05); skin.box("dark", 0x2a2523, [q * W * 0.42, belt + 0.36, z(seatU + 0.42)], [0.24, 0.17, 0.09], [-0.2, 0, 0], 0.04); });
   skin.add("dark", new THREE.TorusGeometry(0.17, 0.018, 6, 18), 0x111111, [W * 0.42, belt + 0.1, z(uw - 0.05)], [-0.45, 0, 0]); at.seat = [W * 0.42, belt, z(seatU + 0.24)];
