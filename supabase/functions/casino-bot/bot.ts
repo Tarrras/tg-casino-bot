@@ -13,6 +13,7 @@ import { postPokerTable } from "./pokerapp.ts";
 import * as cr from "./crash.ts";
 import { crashSync } from "./crashgame.ts";
 import { sendWinVideo } from "./winvideo.ts";
+import { postHall } from "./hall.ts";
 import { jackpotStatus, renderJackpot, JACKPOT_RATE, DRAW_TIME } from "./jackpot.ts";
 
 const fmt = (n: string | number) => Number(n).toLocaleString("uk-UA");
@@ -157,6 +158,7 @@ export function rouletteSync(bot: Bot) {
 const HELP =
   `🎰 <b>Казино</b> (віртуальні гривні, не справжні гроші)\n\n` +
   `/deposit — отримати ${fmt(config.depositAmount)} ₴ (один раз)\n` +
+  `/hall — 🏛 3D-зал групи: ходіть, грайте й говоріть разом наживо\n` +
   `/slots 1000 — крутнути слоти зі ставкою 1000\n` +
   `/bj — відкрити стіл блекджеку для всієї групи\n` +
   `/poker — покерний стіл (техаський холдем, у Mini App)\n` +
@@ -355,6 +357,12 @@ export function createBot() {
   bot.command("poker", async (ctx) => {
     if (ctx.chat.type === "private") return ctx.reply("Покер грається в групі: додай мене в групу й напиши там /poker 🙂");
     await postPokerTable(bot, ctx.chat.id, ctx.message?.message_id);
+  });
+
+  // ---------- 3D hall ----------
+  bot.command(["hall", "zal"], async (ctx) => {
+    if (ctx.chat.type === "private") return ctx.reply("Зал є в кожної групи: додай мене в групу й напиши там /hall 🙂");
+    await postHall(bot, ctx.chat.id, ctx.message?.message_id);
   });
 
   // ---------- roulette ----------
