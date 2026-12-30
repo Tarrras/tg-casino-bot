@@ -132,7 +132,7 @@
 
   /* bottom panel */
   .panel {
-    position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 12px calc(12px + var(--safe-bottom));
+    position: fixed; z-index: 3; left: 0; right: 0; bottom: 0; padding: 12px 12px calc(12px + var(--safe-bottom));
     background: linear-gradient(to top, rgba(3,22,14,.97) 70%, rgba(3,22,14,0));
   }
   .hint { text-align: center; font-size: 13px; color: var(--muted); margin-bottom: 10px; min-height: 18px; }
@@ -329,6 +329,7 @@
   /* one game inside the hall's sheet */
   .embed, .embed body { background: transparent; } /* the sheet of the hall is behind */
   .embed #app { padding-top: 4px; }
+  .embed #toast { top: 0; min-width: 78%; background: #1d1117; }
   .embed #head, .embed-rl .wheel-wrap, .embed-cr .cr-stage, .embed-cr .cr-hist, .embed-cr .cr-fair, .embed-bj #view { display: none; }
   .embed-bj #app { padding: 0; min-height: 0; }
   .embed .panel { background: linear-gradient(to top, #150a0f 82%, rgba(21,10,15,0)); }
