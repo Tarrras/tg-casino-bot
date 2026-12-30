@@ -17,6 +17,7 @@ import { postHall } from "./hall.ts";
 import { postPredict } from "./predictgame.ts";
 import { chatBet, raceSync } from "./racegame.ts";
 import { BET_MAX as RACE_MAX, BET_MIN as RACE_MIN, EVENING, parseRaceBet } from "./racerules.ts";
+import { renderDrive } from "./drivegame.ts";
 import { latestRace, placeBet as placeRaceBet } from "./race.ts";
 import { jackpotStatus, renderJackpot, JACKPOT_RATE, DRAW_TIME } from "./jackpot.ts";
 
@@ -169,6 +170,7 @@ const HELP =
   `/roulette — рулетка на всю групу (раунд ${rl.ROUND_SEC} с)\n` +
   `/litak — ✈️ Літачок на всю групу: множник росте, забери, поки літачок у небі (/litak 1000 2 — ставка з авто-виведенням на ×2)\n` +
   `/race — 🐗 перегони кабанів: ставки, 3D-трансляція, свій кабан. Великий заїзд щодня о ${EVENING}\n` +
+  `/drive — 🏎 «Жерсть»: гонки без правил, 40 авто, тюнінг, перше авто в подарунок\n` +
   `/prognoz — 🔮 прогнози: став на справжні події (політика, крипта) за коефіцієнтами з Polymarket\n` +
   `/jackpot — 💎 джекпот групи: ${JACKPOT_RATE * 100}% кожної ставки в банк, щодня о ${DRAW_TIME} його отримує випадковий гравець\n` +
   `/duel 5000 — дуель на кубиках (відповіддю на повідомлення суперника або відкритий виклик)\n` +
@@ -523,6 +525,13 @@ export function createBot() {
   bot.callbackQuery("rc:new", async (ctx) => {
     await ctx.answerCallbackQuery();
     await openRace(ctx);
+  });
+
+  // ---------- 🏎 car races ----------
+  bot.command(["drive", "gonky", "zherst"], async (ctx) => {
+    if (ctx.chat.type === "private") return ctx.reply("Гараж відчиняється з групи: напиши там /drive 🙂");
+    const v = await renderDrive(ctx.chat.id);
+    await ctx.reply(v.text, { parse_mode: "HTML", reply_markup: v.keyboard });
   });
 
   // ---------- daily group jackpot ----------
