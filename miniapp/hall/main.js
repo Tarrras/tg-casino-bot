@@ -255,7 +255,7 @@ async function onRound(p) {
   const own = p.id === me?.id;
   if (own && p.game === "slots" && p.app) return; // my own spin is shown by the machine I play
   const o = [...people.values()].find((x) => x.info.id === p.id);
-  const m = p.game === "slots" && p.app && o?.info.at?.startsWith("sl") ? world.slots[Number(o.info.at.slice(2))] : null;
+  const m = p.game === "slots" && p.app && String(o?.info.at).startsWith("sl") ? world.slots[Number(o.info.at.slice(2))] : null;
   if (m && m.state === "idle" && p.reels) { m.spin(); sound.play("lever", volumeAt(m.pos)); await m.stop(p.reels, () => sound.play("reel", volumeAt(m.pos))); if (p.mult > 0) m.celebrate(); }
   else await sleep({ roulette: 3600, slots: p.app ? 1800 : 2600 }[p.game] ?? 0);
   // several bets of one player in one round arrive as separate results: show their sum once
@@ -322,7 +322,7 @@ function tickCrash() {
   const key = `${r.id}:${ph}`;
   if (key !== cr.last) { if (cr.last?.startsWith(`${r.id}:`)) { const v = Math.max(0.35, volumeAt({ x: 0, z: -9 })); if (ph === "flying") sound.play("takeoff", v); if (ph === "crashed") { sound.play("gone", v); if (focus?.game === "cr") haptic("hit"); } } cr.last = key; }
 }
-setInterval(() => { if (started && !document.hidden && cr.d && world.screen.data?.phase === "flying") pull("cr"); }, 3000);
+setInterval(() => { if (started && grouped && !document.hidden && cr.d && world.screen.data?.phase === "flying") pull("cr"); }, 3000);
 setInterval(() => { if (started && !document.hidden && grouped) { pull("rl"); pull("bj"); pull("cr"); } }, 20000);
 
 // ---------------------------------------------------------------- stations: walk up, sit down, play
@@ -551,7 +551,7 @@ const roomEvents = {
 let last = 0, startedAt = 0, frames = 0, slow = 0, nyDone = false;
 function frame(ms) {
   requestAnimationFrame(frame);
-  const raw = Math.min(0.25, (ms - last) / 1000 || 0.016), dt = Math.min(0.05, raw), t = ms / 1000; last = ms;
+  const raw = clamp((ms - last) / 1000 || 0.016, 0, 0.25), dt = Math.min(0.05, raw), t = ms / 1000; last = ms;
   if (document.hidden) return;
   if (started) movePlayer(raw); // real time, so a slow phone walks as fast as the others see
   else { cam.yaw = Math.sin(t * 0.12) * 0.35; }

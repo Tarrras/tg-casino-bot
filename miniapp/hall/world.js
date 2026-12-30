@@ -833,7 +833,7 @@ class Plane3D {
   crash() { if (this.mode !== "fly") return; this.mode = "leave"; this.t = 0; }
   off() { if (this.mode === "fly") { this.mode = "off"; this.group.visible = this.points.visible = false; } }
   place(dt) {
-    const r = 6.6, x = Math.sin(this.a) * r * 1.15, z = 1 + Math.cos(this.a) * r;
+    const r = 5.3, x = Math.sin(this.a) * r * 1.15, z = 1 + Math.cos(this.a) * r;
     this.group.position.set(x, this.y + Math.sin(this.a * 3) * 0.16, z);
     this.group.rotation.set(-0.08, this.a + PI / 2, -0.38, "YXZ");
   }
@@ -841,7 +841,7 @@ class Plane3D {
     if (this.mode === "off") return;
     this.group.visible = this.points.visible = !this.hidden;
     this.prop.rotation.z += dt * 40;
-    if (this.mode === "fly") { this.a += dt * (0.75 + Math.min(1.3, this.m / 700)); this.y += (4.75 - this.y) * Math.min(1, dt * 0.7); this.place(dt); }
+    if (this.mode === "fly") { this.a += dt * (0.75 + Math.min(1.3, this.m / 700)); this.y += (4.6 - this.y) * Math.min(1, dt * 0.7); this.place(dt); }
     else {
       this.t += dt;
       const f = new THREE.Vector3(0, 0.55, 1).applyQuaternion(this.group.quaternion).normalize();
