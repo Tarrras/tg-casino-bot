@@ -19,7 +19,7 @@ const clock = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, "0
 const V = new THREE.Vector3(), V2 = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), wait = () => new Promise((r) => setTimeout(r, 20));
 
 // ---------- what the player owns (a trial version: kept on this phone, the money is not real) ----------
-const me = store.get("drive.me", null) ?? { cash: 1500000, car: null, cars: {} }, save = () => store.set("drive.me", me);
+const TRIAL = 2, me = store.get("drive.me", null) ?? { cash: 0, car: null, cars: {} }, save = () => store.set("drive.me", me); if (me.trial !== TRIAL) { me.trial = TRIAL; me.cash = 10000000; } // play money, enough to try every car
 const opt = store.get("drive.opt", { auto: true, cam: 0, sound: true, music: true }); opt.help ??= 2;
 const mine = (id) => me.cars[id];
 
