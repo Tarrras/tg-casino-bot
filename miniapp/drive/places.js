@@ -3,6 +3,7 @@
 /** Things to hit. r: radius, h: height, m: mass in kg, hold: how hard it stands (m/s of speed it takes from a 1.2 t car), pay: nitro.
  *  hard: never breaks. box: half sizes for long things (across its own front, front to back). snd: sound, say: what to shout. boom: blows up. */
 export const PROPS = {
+  arrowp: { box: [1.8, 0.12], h: 2.4, m: 40, hold: 0.4, pay: 4, snd: "wood" }, arrown: { box: [1.8, 0.12], h: 2.4, m: 40, hold: 0.4, pay: 4, snd: "wood" },
   fence: { box: [0.1, 1.5], h: 1.1, m: 45, hold: 0.5, pay: 3, snd: "wood" }, hay: { r: 0.85, h: 1.3, m: 130, hold: 0.6, pay: 5 }, barrel: { r: 0.34, h: 0.95, m: 40, hold: 0.3, pay: 4, snd: "drum" },
   tyres: { r: 0.62, h: 1.2, m: 75, hold: 0.4, pay: 5 }, crate: { r: 0.6, h: 1.05, m: 35, hold: 0.3, pay: 4, snd: "wood" }, sign: { r: 0.15, h: 2.4, m: 30, hold: 0.5, pay: 4, snd: "wood" }, cone: { r: 0.22, h: 0.6, m: 4, hold: 0, pay: 1 },
   scarecrow: { r: 0.3, h: 2, m: 14, hold: 0.1, pay: 6, say: "Пугало відлітало" }, stand: { box: [1.3, 0.8], h: 2.3, m: 120, hold: 1, pay: 9, snd: "wood", say: "Кавуни!" }, shed: { box: [2.1, 1.7], h: 2.7, m: 260, hold: 2.2, pay: 14, snd: "wood", big: 1, say: "Мінус сарай!" }, pole: { r: 0.16, h: 7, m: 220, hold: 3.2, pay: 8, snd: "wood" },

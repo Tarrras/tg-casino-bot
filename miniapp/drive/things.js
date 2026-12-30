@@ -30,7 +30,12 @@ export const TINTS = {
 const wheel = (k, x, y, z, r, w = 0.2) => k.cyl(0x1c1c1f, [x, y, z], [r, r, w, 12], [0, 0, PI / 2]).cyl(0x9a9da2, [x, y, z], [r * 0.5, r * 0.5, w + 0.03, 8], [0, 0, PI / 2]);
 const sign = (k, text, x, y, z, w, h, bg, fg) => k.box(bg, [x, y, z], [w, h, 0.12]).box(fg, [x, y, z + 0.07], [w * 0.8, h * 0.34, 0.02]);
 
+/** A colour that throws light back, day and night. */
+const bright = (hex) => { const c = new THREE.Color(hex); return new THREE.Color(9 + c.r, 9 + c.g, 9 + c.b); };
+/** The board on the outside of a sharp bend; its arrows point along the board's own x (1) or against it (-1). */
+const bendBoard = (s) => { const k = K(); for (const x of [-1.2, 1.2]) k.box(0x8c8f94, [x, 0.9, 0.04], [0.1, 1.8, 0.1]); k.box(0xf2f0e8, [0, 1.75, -0.02], [3.7, 1.35, 0.06]).box(bright(0xd8180c), [0, 1.75, -0.06], [3.56, 1.21, 0.03]); for (const x of [-1.1, 0, 1.1]) for (const y of [-1, 1]) k.box(bright(0xf4f4f4), [x, 1.75 + y * 0.24, -0.085], [0.26, 0.72, 0.02], [0, 0, y * s * 0.72]); return k.done(); };
 Object.assign(SHAPES, {
+  arrowp: () => bendBoard(1), arrown: () => bendBoard(-1),
   gas() { const k = K(); k.cyl(0xc8301f, [0, 0.62, 0], [0.24, 0.24, 1, 14]).add(ball(0.24, 14, 8), 0xc8301f, [0, 1.12, 0], [], [1, 0.7, 1]).cyl(STEEL, [0, 1.32, 0], [0.05, 0.05, 0.16, 8]).cyl(0x5a1a12, [0, 1.36, 0], [0.13, 0.13, 0.05, 10]).cyl(0xf2f2f2, [0, 0.72, 0], [0.247, 0.247, 0.2, 14]).cyl(0x5a1a12, [0, 0.08, 0], [0.26, 0.26, 0.14, 14]); return k.done(); },
   kiosk() { const k = K(); k.box(0xe9e2d0, [0, 1.25, -0.1], [2.8, 2.3, 2.1], [], 0.04).box(0xd8432e, [0, 2.6, 0], [3.1, 0.42, 2.5]).box(lit(0xffe2a0, 1.2), [0, 2.6, 1.27], [2.2, 0.22, 0.03]).box(0x2a3a44, [0, 1.55, 0.97], [2.2, 0.95, 0.04]).box(WOOD[0], [0, 1.02, 1.12], [2.5, 0.07, 0.4]); for (let i = 0; i < 6; i++) k.box(i % 2 ? 0xf5f0e4 : 0xd8432e, [-1.25 + i * 0.5, 2.25, 1.4], [0.5, 0.05, 0.9], [0.4, 0, 0]); k.cyl(0xb5702e, [0.7, 1.5, 0.85], [0.16, 0.11, 0.6, 10]); return k.done(); },
   stop() { const k = K(); for (const x of [-1.85, 1.85]) k.box(0x3d6f8f, [x, 1.2, -0.6], [0.1, 2.4, 0.1]).box(0x3d6f8f, [x, 1.2, 0.6], [0.1, 2.4, 0.1]).box(0xa9cbd8, [x, 1.3, 0], [0.04, 1.6, 1.1]); k.box(0xa9cbd8, [0, 1.3, -0.62], [3.6, 1.6, 0.04]).box(0x2f5f7f, [0, 2.45, 0], [4.2, 0.13, 1.8]).box(WOOD[0], [0, 0.5, -0.3], [3, 0.07, 0.4]).box(0xf2c02e, [1.2, 2.2, 0.82], [0.9, 0.4, 0.05]); return k.done(); },

@@ -5,6 +5,7 @@ import { MAPS, SKIES } from "./maps.js";
 import { BRAKE, COUNTDOWN, GAS, HAND, NITRO, Race, RESET, TICK, Tape } from "./sim.js";
 import { CARS, FINISHES, PAINTS, PARTS, ratings, specOf, STYLING, TUNING } from "./garage.js";
 import { lineup, payFor } from "./rules.js";
+import { TRACKS } from "./tracks.js";
 import { buildSky, grainTexture, Ground, Scenery, setHaze } from "./land.js";
 import { CarView, dummy } from "./carview.js";
 import { Puffs, Rubble, Skids, Weather } from "./effects.js";
@@ -37,6 +38,7 @@ async function loadMap(def) {
 }
 
 // ---------- garage ----------
+let part = 1; // the share of the prize this race pays (the server lowers it after many races a day)
 let state = "load", view = 0, tab = "cars", shown = null, tryOn = null, spinA = 0.7, spinV = 0, garageAt = new THREE.Vector3();
 const lookOf = (id) => { const o = mine(id), i = CARS.findIndex((c) => c.id === id), c = CARS[i]; return { color: o?.color ?? PAINTS[c.paint ?? (i * 5 + 15) % 16], finish: o?.finish ?? c.finish ?? 0, parts: { ...(o?.parts ?? c.kit ?? {}) } }; };
 function park() { // the garage is a spot on the map, right on the start line
@@ -56,7 +58,7 @@ function drawShop(spec) {
   const shop = own && tab !== "cars" && tab !== "maps"; $("prev").hidden = $("next").hidden = tab !== "cars"; $("tabs").innerHTML = TABS.filter(([k]) => own || k === "cars" || k === "maps").map(([k, n]) => `<button data-tab="${k}" class="${k === tab ? "on" : ""}">${n}</button>`).join("");
   let html = ""; const g = [...STYLING, ...TUNING].find((x) => x.slot === tab);
   if (tab === "cars") html = CARS.map((c, i) => `<button class="card${i === view ? " on" : ""}${mine(c.id) ? " own" : ""}" data-car="${i}">${esc(c.name)}<small>${mine(c.id) ? "твоя" : `${fmt(c.price)} ₴`}</small></button>`).join("");
-  else if (tab === "maps") html = MAPS.map((m, i) => `<button class="card map${i === map ? " on" : ""}" data-map="${i}">${esc(m.name)}<span>${esc(m.note)}</span></button>`).join("");
+  else if (tab === "maps") html = MAPS.map((m, i) => `<button class="card map${i === map ? " on" : ""}" data-map="${i}">${outline(m.id)}${esc(m.name)}<span>${esc(m.note)}</span></button>`).join("");
   else if (tab === "paint" && own) html = PAINTS.map((c) => `<button class="sw${(tryOn?.color ?? own.color) === c ? " on" : ""}" data-color="${c}" style="background:#${c.toString(16).padStart(6, "0")}" aria-label="Колір"></button>`).join("") + FINISHES.map(([n, p], i) => `<button class="card${(tryOn?.finish ?? own.finish) === i ? " on" : ""}" data-finish="${i}">${n}<small>${p ? `${fmt(p)} ₴` : "безплатно"}</small></button>`).join("");
   else if (g && own) html = `<button class="card${!own.parts[tab] && !tryOn?.part ? " on" : ""}" data-off="1">Без нічого<small></small></button>` + g.parts.map((p) => { const has = own.stock.includes(`${p.slot}:${p.id}`), sel = tryOn?.part ? tryOn.part === p : own.parts[tab] === p.id; return `<button class="card${sel ? " on" : ""}${has ? " own" : ""}" data-part="${p.id}">${esc(p.name)}<small>${own.parts[tab] === p.id ? "стоїть" : has ? "у гаражі" : `${fmt(p.price)} ₴`}</small></button>`; }).join("");
   if ($("cards").dataset.tab !== tab) $("cards").scrollLeft = 0; $("cards").dataset.tab = tab; $("cards").innerHTML = html; { const on = $("cards").querySelector(".on"), t = $("tabs").querySelector(".on"); if (on) $("cards").scrollLeft = on.offsetLeft - $("cards").offsetLeft - ($("cards").clientWidth - on.clientWidth) / 2; if (t) $("tabs").scrollLeft = t.offsetLeft - $("tabs").offsetLeft - ($("tabs").clientWidth - t.clientWidth) / 2; }
@@ -174,6 +176,12 @@ function pause() {
 
 // ---------- numbers on the screen ----------
 let mapPic = null, hudN = 0, zone = null;
+/** The shape of a track for its card, drawn from its corners. */
+function outline(id) {
+  const p = TRACKS[id].split(" ").map((t) => t.split(",").map((v) => -v)), n = p.length, xs = p.map((q) => q[0]), ys = p.map((q) => q[1]), x = Math.min(...xs) - 3, y = Math.min(...ys) - 3, f = (v) => v.toFixed(1);
+  const to = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]), k = Math.min(3, l * 0.45) / l; return `${f(a[0] + (b[0] - a[0]) * k)} ${f(a[1] + (b[1] - a[1]) * k)}`; };
+  return `<svg viewBox="${x} ${y} ${Math.max(...xs) + 3 - x} ${Math.max(...ys) + 3 - y}" aria-hidden="true"><path d="${p.map((q, i) => `${i ? "L" : "M"}${to(q, p[(i + n - 1) % n])}Q${f(q[0])} ${f(q[1])} ${to(q, p[(i + 1) % n])}`).join("")}Z"/></svg>`;
+}
 function drawMap() { const { road } = world, c = document.createElement("canvas"); c.width = c.height = 208; const g = c.getContext("2d"); let a = 1e9, b = -1e9, e = 1e9, f = -1e9; for (let i = 0; i < road.n; i++) { a = Math.min(a, road.xs[i]); b = Math.max(b, road.xs[i]); e = Math.min(e, road.zs[i]); f = Math.max(f, road.zs[i]); } const s = 180 / Math.max(b - a, f - e), at = (x, z) => [104 - (x - (a + b) / 2) * s, 104 - (z - (e + f) / 2) * s]; for (const [w, col] of [[11, "rgba(0,0,0,.55)"], [5, "#f6efe2"]]) { g.lineWidth = w; g.strokeStyle = col; g.lineJoin = "round"; g.beginPath(); for (let i = 0; i < road.n; i += 4) g.lineTo(...at(road.xs[i], road.zs[i])); g.closePath(); g.stroke(); } g.fillStyle = "#e2552a"; g.beginPath(); g.arc(...at(road.xs[road.start], road.zs[road.start]), 7, 0, 7); g.fill(); mapPic = { c, at }; }
 function hud() {
   const c = race.cars[0]; $("nos").firstElementChild.style.transform = `scaleX(${c.nitro})`; $("rush").style.opacity = clamp((c.speed - 45) / 60, 0, 0.35) + (c.burn ? 0.65 : 0); if (hudN++ % 3) return; const z = world.zoneAt(c.at); if (z !== zone && race.tick > COUNTDOWN + 40 && !c.done) { zone = z; $("zone").textContent = z.name; $("zone").classList.remove("on"); void $("zone").offsetWidth; $("zone").classList.add("on"); }

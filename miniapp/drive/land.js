@@ -173,7 +173,7 @@ const sway = (mat, time) => { mat.onBeforeCompile = (s) => { s.uniforms.time = t
   s.fragmentShader = s.fragmentShader.replace("#include <normal_fragment_begin>", "vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal; float faceDirection = 1.0;"); }; return mat; };
 
 /** Vertex colours above 1 are lamps and windows: dark glass by day, their own light when the lights are on. */
-export const glow = (mat, lights) => { mat.customProgramCacheKey = () => `glow ${lights}`; mat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace("#include <color_fragment>", `vec3 lamp = vec3(0.0); if (min(vColor.r, min(vColor.g, vColor.b)) > 1.0) { lamp = (vColor.rgb - 1.0) * ${num(lights * 0.62)}; diffuseColor.rgb = mix((vColor.rgb - 1.0) * 0.35 + vec3(0.03, 0.045, 0.06), vec3(0.02), ${num(lights)}); } else diffuseColor.rgb *= vColor.rgb;`).replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += lamp;"); }; return mat; };
+export const glow = (mat, lights) => { mat.customProgramCacheKey = () => `glow ${lights}`; mat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace("#include <color_fragment>", `vec3 lamp = vec3(0.0); if (min(vColor.r, min(vColor.g, vColor.b)) > 8.0) { diffuseColor.rgb = vColor.rgb - 9.0; lamp = diffuseColor.rgb * 0.35; } else if (min(vColor.r, min(vColor.g, vColor.b)) > 1.0) { lamp = (vColor.rgb - 1.0) * ${num(lights * 0.62)}; diffuseColor.rgb = mix((vColor.rgb - 1.0) * 0.35 + vec3(0.03, 0.045, 0.06), vec3(0.02), ${num(lights)}); } else diffuseColor.rgb *= vColor.rgb;`).replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += lamp;"); }; return mat; };
 
 /** Many copies of one shape, of which only the near ones are drawn. */
 class Herd {
@@ -210,7 +210,7 @@ export class Scenery {
     }
     const arches = {}; for (const o of w.decor) (arches[o.type] ??= []).push(o); for (const [t, list] of Object.entries(arches)) this.herds.push(new Herd(scene, [[ARCHES[t](w.hw + 1.6), solid]], list.map((o) => ({ x: o.x, z: o.z, m: mtx(o.x, o.y, o.z, Math.atan2(o.sin, o.cos)) })), { far: 600 }));
     this.pools(scene, bio);
-    if (w.rampList.length) this.herds.push(new Herd(scene, [[SHAPES.ramp(), solid]], w.rampList.map((r) => { const s = r.up / (2 * r.l); return { x: r.x, z: r.z, m: mtx(r.x, r.y, r.z, Math.atan2(r.sin, r.cos)), s }; }), { far: 700 }));
+    if (w.rampList.length) this.herds.push(new Herd(scene, [[SHAPES.ramp(), solid]], w.rampList.map((r) => { const s = r.up / (2 * r.l); return { x: r.x, z: r.z, m: [(r.cos * r.w) / 1.9, 0, (-r.sin * r.w) / 1.9, 0, 0, r.up / 1.35, 0, 0, (r.sin * r.l) / 3.6, 0, (r.cos * r.l) / 3.6, 0, r.x, r.y, r.z, 1], s }; }), { far: 700 }));
     this.gate(scene); this.grass(scene, R); this.last = -1; this.k = 1;
   }
   /** Pools of light under the lamps at night, and the sea. */

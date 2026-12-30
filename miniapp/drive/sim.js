@@ -108,6 +108,8 @@ export class Race {
   follow(c, go) {
     const { road } = this.w, n = road.n; let best = 1e18, at = c.at;
     for (let k = -6; k <= 10; k++) { const j = (c.at + k + n) % n, dx = c.x - road.xs[j], dz = c.z - road.zs[j], q = dx * dx + dz * dz; if (q < best) { best = q; at = j; } }
+    // Over the grass to another part of the lap: a short cut counts, a long one does not.
+    if (best > (this.w.hw + 5) ** 2 && this.tick % 6 === c.id % 6) for (let k = 11; k <= 75; k++) { const j = (c.at + k) % n, dx = c.x - road.xs[j], dz = c.z - road.zs[j], q = dx * dx + dz * dz; if (q < best && q < this.w.hw ** 2) { best = q; at = j; } }
     let move = at - c.at; if (move > n / 2) move -= n; else if (move < -n / 2) move += n;
     c.at = at; c.prog += move; c.off = Math.sqrt(best);
     const lap = Math.floor(c.prog / n); if (lap > c.lap && go) { c.lap = lap; this.emit({ t: "lap", car: c.id, lap }); if (lap >= this.laps && !c.done) { c.done = this.tick - COUNTDOWN + 1; this.result.push(c.id); this.emit({ t: "finish", car: c.id, place: this.result.length }); } }

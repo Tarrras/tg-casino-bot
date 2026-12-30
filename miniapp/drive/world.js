@@ -3,58 +3,40 @@
 import { clamp, dcos, dsin, fbm, hyp, lerp, noise2, rng, smooth, TAU } from "./dmath.js";
 import { BIOMES } from "./maps.js";
 import { PLACES, PROPS } from "./places.js";
+import { TRACKS } from "./tracks.js";
 export { PROPS };
 
 export const CELL = 4, N = 513, HALF = ((N - 1) * CELL) / 2; // 2 x 2 km
 export const STEP = 2; // metres between two points of the road
 
 // ---------- the road ----------
-function catmull(p, i, t) {
-  const n = p.length, a = p[(i + n - 1) % n], b = p[i % n], c = p[(i + 1) % n], d = p[(i + 2) % n], t2 = t * t, t3 = t2 * t;
-  const f = (k) => 0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t2 + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t3);
-  return [f(0), f(1)];
-}
-/** A closed road of the wanted length that never comes near itself: random tries until one fits. */
-function layRoad(def, R) {
-  const [lo, hi] = def.length;
-  for (let tries = 0; ; tries++) {
-    const k = 9 + R.int(4), pts = [], turn = R() * TAU, size = R.range(0.62, 0.9) * (HALF - 190);
-    for (let i = 0; i < k; i++) {
-      const a = turn + ((i + R.range(-0.32, 0.32)) / k) * TAU, r = size * R.range(0.42, 1.12);
-      pts.push([dcos(a) * r * 1.05, dsin(a) * r * 0.95]);
-      if (R() < 0.45) { const a2 = a + (0.5 / k) * TAU, r2 = size * R.range(0.3, 0.75); pts.push([dcos(a2) * r2, dsin(a2) * r2]); } // a bend inwards
+/** The road along the corners of the map (tracks.js): straights between them, an arc at each, everything to the wanted length. */
+function layRoad(def) {
+  const p = TRACKS[def.id].split(" ").map((t) => t.split(",").map(Number)), k = p.length, len = (def.length[0] + def.length[1]) / 2; let scale = 10, raw = [], total = 0;
+  for (let pass = 0; pass < 4; pass++) {
+    raw = [];
+    const cut = p.map(([x, z, r], i) => { // how far from the corner its arc begins
+      const a = p[(i + k - 1) % k], b = p[(i + 1) % k], la = hyp(a[0] - x, a[1] - z), lb = hyp(b[0] - x, b[1] - z), ux = (a[0] - x) / la, uz = (a[1] - z) / la, vx = (b[0] - x) / lb, vz = (b[1] - z) / lb, c = clamp(ux * vx + uz * vz, -0.9999, 0.9999), half = Math.sqrt((1 - c) / (1 + c)); // the tangent of half the angle between the straights
+      return { x: x * scale, z: z * scale, ux, uz, vx, vz, half, la: la * scale, lb: lb * scale, t: (r ?? 18 + 10 * half) / half };
+    });
+    cut.forEach((q, i) => { const o = cut[(i + k - 1) % k], u = cut[(i + 1) % k]; q.k = Math.min(1, (q.la * 0.98) / (q.t + o.t), (q.lb * 0.98) / (q.t + u.t)); });
+    for (const q of cut) {
+      const t = q.t * q.k, ax = q.x + q.ux * t, az = q.z + q.uz * t, bx = q.x + q.vx * t, bz = q.z + q.vz * t; if (raw.length) line(raw, ax, az); else raw.push([ax, az]);
+      const w = 1 / Math.sqrt(1 + 1 / (q.half * q.half)); // an arc of a circle as a rational curve
+      for (let j = 1; j <= 16; j++) { const f = j / 16, g = 1 - f, m = 2 * f * g * w, d = g * g + m + f * f; raw.push([(g * g * ax + m * q.x + f * f * bx) / d, (g * g * az + m * q.z + f * f * bz) / d]); }
     }
-    const raw = [];
-    for (let i = 0; i < pts.length; i++) for (let j = 0; j < 40; j++) raw.push(catmull(pts, i, j / 40));
-    let len = 0; for (let i = 0; i < raw.length; i++) { const q = raw[(i + 1) % raw.length]; len += hyp(q[0] - raw[i][0], q[1] - raw[i][1]); }
-    const scale = clamp(R.range(lo, hi) / len, 0.5, 1.25), n = Math.round((len * scale) / STEP), ds = (len * scale) / n;
-    const xs = new Float64Array(n), zs = new Float64Array(n); let i = 0, acc = 0, seg = 0;
-    for (let j = 0; j < n; j++) {
-      const want = j * ds; let a = raw[i], b = raw[(i + 1) % raw.length]; seg = hyp(b[0] - a[0], b[1] - a[1]) * scale;
-      while (acc + seg < want && i < raw.length - 1) { acc += seg; i++; a = raw[i]; b = raw[(i + 1) % raw.length]; seg = hyp(b[0] - a[0], b[1] - a[1]) * scale; }
-      const t = (want - acc) / seg; xs[j] = lerp(a[0], b[0], t) * scale; zs[j] = lerp(a[1], b[1], t) * scale;
-    }
-    relax(xs, zs, n); if (!widen(xs, zs, n, def.bend ?? 34)) continue;
-    let ok = true, tight = 0;
-    for (let j = 0; j < n && ok; j++) {
-      if (Math.abs(xs[j]) > HALF - 130 || Math.abs(zs[j]) > HALF - 130) ok = false;
-      const c = Math.abs(bend(xs, zs, n, j)); if (c > 1.12 / (def.bend ?? 34)) ok = false; if (c > 1 / 75) tight++;
-      if (j % 6 === 0) for (let q = j + 45; q < n - (j < 45 ? 45 - j : 0); q += 6) { const dx = xs[j] - xs[q], dz = zs[j] - zs[q]; if (dx * dx + dz * dz < 62 * 62) { ok = false; break; } }
-    }
-    if (ok && (tight > n * 0.06 || tries > 250)) return { n, ds: even(xs, zs, n), xs, zs };
-    if (tries > 2000) throw new Error("no road for " + def.id);
+    line(raw, raw[0][0], raw[0][1]); raw.pop(); total = 0; for (let i = 0; i < raw.length; i++) { const q = raw[(i + 1) % raw.length]; total += hyp(q[0] - raw[i][0], q[1] - raw[i][1]); } if (pass < 3) scale *= len / total;
   }
+  let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const [x, z] of raw) { a = Math.min(a, x); b = Math.max(b, x); c = Math.min(c, z); d = Math.max(d, z); }
+  const n = Math.round(total / STEP), ds = total / n, xs = new Float64Array(n), zs = new Float64Array(n), mx = (a + b) / 2, mz = (c + d) / 2;
+  for (let j = 0, i = 0, acc = 0; j < n; j++) { const want = j * ds; for (;;) { const q = raw[i], e = raw[(i + 1) % raw.length], s = hyp(e[0] - q[0], e[1] - q[1]); if (acc + s >= want || i === raw.length - 1) { const t = s ? (want - acc) / s : 0; xs[j] = lerp(q[0], e[0], t) - mx; zs[j] = lerp(q[1], e[1], t) - mz; break; } acc += s; i++; } }
+  // Country roads swing a little even where they are straight; streets do not.
+  if (def.sway ?? 1) { const X = xs.slice(), Z = zs.slice(), q = Math.round(total / 190); for (let i = 0; i < n; i++) { const a = (i + n - 3) % n, b = (i + 3) % n, dx = X[b] - X[a], dz = Z[b] - Z[a], l = hyp(dx, dz), o = 4.5 * (def.sway ?? 1) * dsin((i / n) * TAU * q + def.seed); xs[i] += (dz / l) * o; zs[i] -= (dx / l) * o; } }
+  ease(xs, zs, n); return { n, ds: even(xs, zs, n), xs, zs };
 }
-function relax(xs, zs, n) { for (let k = 0; k < 6; k++) { const x = xs.slice(), z = zs.slice(); for (let i = 0; i < n; i++) { const a = (i + n - 4) % n, b = (i + 4) % n; xs[i] = x[i] * 0.5 + (x[a] + x[b]) * 0.25; zs[i] = z[i] * 0.5 + (z[a] + z[b]) * 0.25; } } }
-/** Opens up bends tighter than the wanted radius, so that a thumb on a phone can take them. */
-function widen(xs, zs, n, radius) {
-  for (let k = 0; k < 400; k++) {
-    let any = false; for (let i = 0; i < n && !any; i++) if (Math.abs(bend(xs, zs, n, i)) > 1 / radius) any = true; if (!any) return true;
-    for (const g of [6, 3, 1]) { const x = xs.slice(), z = zs.slice(); for (let i = 0; i < n; i++) { const a = (i + n - g) % n, b = (i + g) % n; xs[i] = x[i] * 0.5 + (x[a] + x[b]) * 0.25; zs[i] = z[i] * 0.5 + (z[a] + z[b]) * 0.25; } }
-    if (k % 10 === 9) even(xs, zs, n);
-  }
-  return false;
-}
+const line = (raw, x, z) => { const [a, b] = raw.at(-1), l = hyp(x - a, z - b), m = Math.max(1, Math.round(l / 6)); for (let j = 1; j <= m; j++) raw.push([lerp(a, x, j / m), lerp(b, z, j / m)]); };
+/** Lets every bend begin and end gently. */
+function ease(xs, zs, n) { for (let k = 0; k < 5; k++) for (const g of [3, 1]) { const x = xs.slice(), z = zs.slice(); for (let i = 0; i < n; i++) { const a = (i + n - g) % n, b = (i + g) % n; xs[i] = x[i] * 0.5 + (x[a] + x[b]) * 0.25; zs[i] = z[i] * 0.5 + (z[a] + z[b]) * 0.25; } } }
 /** Spreads the points evenly along the line again; returns the step. */
 function even(xs, zs, n) {
   const x = xs.slice(), z = zs.slice(), d = new Float64Array(n + 1); for (let i = 0; i < n; i++) { const j = (i + 1) % n; d[i + 1] = d[i] + hyp(x[j] - x[i], z[j] - z[i]); }
@@ -68,7 +50,7 @@ function bend(xs, zs, n, j) {
 
 // ---------- the land ----------
 export function buildWorld(def) {
-  const bio = { ...BIOMES[def.biome], ...def.tune }, R = rng(def.seed * 7919 + 13), road = layRoad(def, R), n = road.n, S = def.seed;
+  const bio = { ...BIOMES[def.biome], ...def.tune }, R = rng(def.seed * 7919 + 13), road = layRoad(def), n = road.n, S = def.seed;
   const rawH = (x, z) => {
     const w = bio.wave, big = fbm(x / w, z / w, S, 3), edge = smooth(HALF * 0.72, HALF, Math.max(Math.abs(x), Math.abs(z)));
     return bio.hills * big + bio.rough * 1.6 * noise2(x / 46, z / 46, S + 91) + edge * edge * bio.hills * 1.4 * (bio.sea === undefined ? 1 : -0.6);
@@ -77,21 +59,25 @@ export function buildWorld(def) {
   let h = new Float64Array(n); for (let i = 0; i < n; i++) h[i] = rawH(road.xs[i], road.zs[i]);
   for (const g of [40, 24, 12, 6, 3]) { const p = new Float64Array(n * 2 + 1); for (let i = 0; i < n * 2; i++) p[i + 1] = p[i] + h[i % n]; const q = new Float64Array(n); for (let i = 0; i < n; i++) { const a = i - g + n, b = i + g + 1 + n; q[i] = ((b <= 2 * n ? p[b] : p[2 * n] + p[b - 2 * n]) - p[a]) / (2 * g + 1); } h = q; }
   if (bio.sea !== undefined) for (let i = 0; i < n; i++) h[i] = Math.max(h[i], bio.sea + 2.6);
-  road.k = new Float64Array(n); road.tx = new Float64Array(n); road.tz = new Float64Array(n); road.bank = new Float64Array(n);
+  // Where the road crosses itself, both ways lie on one flat place.
+  road.cross = []; for (let i = 0; i < n; i++) for (let j = i + 60; j < n - (i < 60 ? 60 - i : 0); j++) { const q = (road.xs[i] - road.xs[j]) ** 2 + (road.zs[i] - road.zs[j]) ** 2; if (q < 9) { const c = road.cross.find((o) => Math.abs(o[0] - i) < 20); if (!c) road.cross.push([i, j, q]); else if (q < c[2]) { c[0] = i; c[1] = j; c[2] = q; } } }
+  for (const [a, b] of road.cross) { const y = (h[a] + h[b]) / 2; for (const c of [a, b]) for (let j = -60; j <= 60; j++) { const i = (c + j + n) % n; h[i] = lerp(y, h[i], smooth(12, 60, Math.abs(j))); } }
+  const near = (i, m) => road.cross.some((c) => [c[0], c[1]].some((q) => Math.min((i - q + n) % n, (q - i + n) % n) < m));
+  road.near = near; road.k = new Float64Array(n); road.tx = new Float64Array(n); road.tz = new Float64Array(n); road.bank = new Float64Array(n);
   for (let i = 0; i < n; i++) {
     const a = (i + n - 1) % n, b = (i + 1) % n, dx = road.xs[b] - road.xs[a], dz = road.zs[b] - road.zs[a], l = hyp(dx, dz);
     road.tx[i] = dx / l; road.tz[i] = dz / l; road.k[i] = bend(road.xs, road.zs, n, i);
   }
   for (let i = 0; i < n; i++) { let s = 0; for (let j = -9; j <= 9; j++) s += road.k[(i + j + n) % n]; road.bank[i] = clamp((s / 19) * 5, -0.09, 0.09); }
   // Start on the longest straight.
-  let best = 0, at = 0; for (let i = 0; i < n; i += 5) { let j = 0; while (j < 200 && Math.abs(road.k[(i + j) % n]) < 1 / 260) j++; if (j > best) { best = j; at = i; } }
+  let best = 0, at = 0; for (let i = 0; i < n; i += 5) { let j = 0; while (j < 200 && Math.abs(road.k[(i + j) % n]) < 1 / 150) j++; if (j > best) { best = j; at = i; } }
   road.start = (at + Math.min(60, Math.floor(best * 0.55))) % n;
   // Crests to fly over, on straight parts away from the start.
   const crest = new Float64Array(n); road.crests = [];
   for (let i = 0, last = -999; i < n; i += 7) {
     const away = Math.min((i - road.start + n) % n, (road.start - i + n) % n); let straight = true;
     for (let j = -14; j < 44 && straight; j += 4) if (Math.abs(road.k[(i + j + n) % n]) > 1 / 120) straight = false;
-    if (straight && away > 70 && i - last > 170 && R() < 0.5) { last = i; road.crests.push(i); const up = R.range(1.1, 1.9); for (let j = -16; j <= 12; j++) crest[(i + j + n) % n] += up * (j < 0 ? smooth(-16, 0, j) : 1 - smooth(0, 12, j)); }
+    if (straight && away > 70 && i - last > 130 && !near(i, 45) && R() < 0.75) { last = i; road.crests.push(i); const up = R.range(1.2, 2.2); for (let j = -16; j <= 12; j++) crest[(i + j + n) % n] += up * (j < 0 ? smooth(-16, 0, j) : 1 - smooth(0, 12, j)); }
   }
   road.h = new Float64Array(n); for (let i = 0; i < n; i++) road.h[i] = h[i] + crest[i] + 0.25;
 
@@ -158,10 +144,15 @@ function placeProps(w, R) {
   };
   const face = (side) => (side > 0 ? -1.5708 : 1.5708), depth = (t) => PROPS[t].r ?? PROPS[t].box[1];
   // Ramps: beside the racing line, on straights.
-  for (let i = 0, last = -999; i < n; i += 9) {
-    let ok = i - last > 170 && away(i) > 60; for (let j = -8; j < 40 && ok; j += 4) if (Math.abs(road.k[(i + j + n) % n]) > 1 / 180) ok = false;
-    for (const c of road.crests) if (Math.abs(c - i) < 40) ok = false;
-    if (ok && R() < 0.6) { last = i; const d = (R() < 0.5 ? -1 : 1) * R.range(1.5, hw - 2.6), x = road.xs[i] + road.tz[i] * d, z = road.zs[i] - road.tx[i] * d; ramps.push({ x, z, sin: road.tx[i], cos: road.tz[i], w: 1.9, l: 3.6, up: 1.35, y: heightAt(w, x - road.tx[i] * 3.6, z - road.tz[i] * 3.6) - 0.05, i }); }
+  for (const pass of [0, 1]) for (let i = 0, last = -999; i < n && !(pass && ramps.length >= 4); i += 9) {
+    let ok = i - last > (pass ? 90 : 130) && away(i) > (pass ? 45 : 60) && !road.near(i, 40) && !ramps.some((o) => Math.abs(o.i - i) < 90); for (let j = -8; j < 40 && ok; j += 4) if (Math.abs(road.k[(i + j + n) % n]) > 1 / 130) ok = false;
+    for (const c of road.crests) if (Math.abs(c - i) < (pass ? 30 : 40)) ok = false;
+    if (ok && (pass || R() < 0.8)) { last = i; const big = R() < 0.35, l = big ? 4.8 : 3.6, d = (R() < 0.5 ? -1 : 1) * R.range(1.5, hw - 2.6), x = road.xs[i] + road.tz[i] * d, z = road.zs[i] - road.tx[i] * d; ramps.push({ x, z, sin: road.tx[i], cos: road.tz[i], w: big ? 2.3 : 1.9, l, up: big ? 1.95 : 1.35, y: heightAt(w, x - road.tx[i] * l, z - road.tz[i] * l) - 0.05, i }); }
+  }
+  // Boards with arrows on the outside of every sharp bend, turned to those who come.
+  for (let i = 0; i < n; i++) if (Math.abs(road.k[i]) > 1 / 55 && Math.abs(road.k[(i + n - 1) % n]) <= 1 / 55) {
+    const s = Math.sign(road.k[i]); let m = 0; while (m < 60 && Math.abs(road.k[(i + m) % n]) > 1 / 55) m++; if (m < 5 || road.near(i, 14)) continue;
+    const c = Math.max(3, Math.min(6, Math.round((m * road.ds) / 9))); for (let j = 0; j < c; j++) add(s > 0 ? "arrowp" : "arrown", i + 1 + (j * m) / c, -s * (hw + 2.4), s * 0.35);
   }
   for (const z of w.zones) {
     const P = PLACES[z.key], a = z.from + road.start + 4, b = z.to + road.start - 4, mid = (a + b) >> 1;
