@@ -192,7 +192,7 @@ function safeRace(x: rc.Race | null) {
 }
 
 const INFO = {
-  chips: r.CHIPS, min: r.BET_MIN, max: r.BET_MAX, raceMs: r.RACE_MS, forms: r.FORMS.map((f) => ({ name: f.name, ico: f.ico })),
+  chips: r.CHIPS, min: r.BET_MIN, max: r.BET_MAX, boarsMax: r.BOARS_MAX, raceMs: r.RACE_MS, forms: r.FORMS.map((f) => ({ name: f.name, ico: f.ico })),
   price: r.BOAR_PRICE, levelMax: r.LEVEL_MAX, purse: r.PURSE, cut: r.OWNER_CUT, evening: r.EVENING,
 };
 

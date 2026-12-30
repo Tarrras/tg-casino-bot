@@ -165,6 +165,7 @@ export function placeBet(id: number, user: { id: number; name: string }, lane: n
     if (!runner) return { alert: "Такого кабана немає" };
     const before = x.bets.filter((b) => b.id === user.id).reduce((s, b) => s + b.amount, 0);
     if (before + amount > r.BET_MAX) return { alert: `На один заїзд до ${fmt(r.BET_MAX)} ₴` };
+    if (!r.mayPick(x.bets, user.id, lane)) return { alert: `В одному заїзді можна ставити на ${r.BOARS_MAX} кабанів, не більше` };
     if ((await debit(tx, user.id, amount)) === null) return { alert: "Недостатньо коштів. Ще не брав депозит? /deposit" };
     const mine = x.bets.find((b) => b.id === user.id && b.lane === lane && b.kind === kind);
     if (mine) mine.amount += amount;

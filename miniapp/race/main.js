@@ -228,7 +228,7 @@ function betsView() {
   const x = S.race, ph = phase(), mine = myBets(x);
   if (ph === "betting") {
     return `${poor()}<div class="chips">${S.chips.map((c) => `<button data-chip="${c}" class="${c === chip ? "sel" : ""}">${c >= 1000 ? `${c / 1000}к` : c}</button>`).join("")}</div>
-      <div class="hd"><i>Тисни на коефіцієнт, щоб поставити</i><span>Перемога</span><span>У трійці</span></div>
+      <div class="hd"><i>Тисни на коефіцієнт, щоб поставити${S.boarsMax ? `. До ${S.boarsMax} кабанів за заїзд` : ""}</i><span>Перемога</span><span>У трійці</span></div>
       ${x.runners.map((r) => { const f = S.forms[r.form], odd = (kind) => { const b = mine.find((q) => q.lane === r.lane && q.kind === kind); return `<button class="odd r${b ? " got" : ""}" data-lane="${r.lane}" data-kind="${kind}">${fx(r.odds[kind])}${b ? `<small>${fmt(b.amount)} ₴</small>` : ""}</button>`; };
         return `<div class="row">${badge(r.lane)}<button class="who${r.ownerId === me?.id ? " me" : ""}" data-look="${r.lane}"><b>${esc(r.name)} ${f.ico}</b><small>${f.name}, рівень ${r.level}, ${ownerOf(r)}</small></button>${odd("win")}${odd("top")}</div>`; }).join("")}
       <div class="fair">Результат уже зафіксовано: sha256 = ${x.hash.slice(0, 24)}… Після старту побачиш сам ключ. Натовп на швидкість не впливає.</div>`;
