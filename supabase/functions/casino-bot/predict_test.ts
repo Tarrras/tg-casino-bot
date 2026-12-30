@@ -1,3 +1,4 @@
+// deno test --no-lock predict_test.ts
 import { type GammaEvent, isGrim, oddsOf, resultOf, saleOf, seriesOf, toEvent, winOf } from "./predictrules.ts";
 import { labelUk, titleUk } from "./predicttitles.ts";
 
