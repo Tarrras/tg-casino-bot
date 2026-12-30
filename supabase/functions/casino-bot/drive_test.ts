@@ -7,7 +7,8 @@ import { MAPS } from "../../../miniapp/drive/maps.js";
 import { TRACKS } from "../../../miniapp/drive/tracks.js";
 import { GAS, Race, Tape } from "../../../miniapp/drive/sim.js";
 import { CARS, PARTS, specOf } from "../../../miniapp/drive/garage.js";
-import { FIELD, LATER, lineup, payFor } from "../../../miniapp/drive/rules.js";
+import { CHAPTERS, isBoss, stageOpen, starsFor } from "../../../miniapp/drive/career.js";
+import { FIELD, fits, LATER, lineup, payFor } from "../../../miniapp/drive/rules.js";
 import { replay, tapeTicks } from "../../../miniapp/drive/replay.js";
 
 /** Somebody who drives towards a point a little ahead, never too fast. */
@@ -53,4 +54,24 @@ Deno.test("every map has a track that can be driven, with room beside it", () =>
     assert(1 / tight > 13, `${m.id}: ${1 / tight} m`); assert(rampList.length >= 3, `${m.id}: ramps`);
     assert(road.n * road.ds > 2300 && road.n * road.ds < 3100, `${m.id}: length`);
   }
+});
+
+Deno.test("the career: every stage is possible, opens in order and gives stars as promised", () => {
+  const stages = CHAPTERS.flatMap((c: any) => c.stages), full: Record<string, number> = {};
+  assertEquals(new Set(stages.map((s: any) => s.id)).size, stages.length);
+  for (const c of CHAPTERS) {
+    assert(CARS.some((q: any) => q.id === c.boss.car), c.boss.car);
+    for (const [slot, id] of [...Object.entries(c.ref[1]), ...Object.entries(c.boss.parts)]) assert(PARTS.get(`${slot}:${id}`), `${slot}:${id}`);
+    const boss = c.stages.at(-1), ref = specOf(CARS.find((q: any) => q.id === c.ref[0]), c.ref[1]);
+    assert(isBoss(boss) && fits(boss, ref), `${c.id}: the league's own car may drive in it`);
+    assert(!stageOpen(boss, full), "a boss waits for stars");
+    for (const s of c.stages) {
+      assert(MAPS.some((m: any) => m.id === s.map), s.map); assert(isBoss(s) || stageOpen(s, full), s.id);
+      const best = { place: 1, time: 60, broke: 999, fly: 999, health: 100, boss: true };
+      assertEquals([starsFor(s, best), starsFor(s, { ...best, place: 0 })], [3, 0]); full[s.id] = 3; if (s === c.stages.at(-2)) assert(stageOpen(boss, full));
+    }
+    assertEquals(starsFor(boss, { place: 1, time: 60, broke: 0, fly: 0, health: 1, boss: false }), 0);
+  }
+  const car = CARS[0], field = lineup(5, specOf(car), car, "h5"); assertEquals([field.length, field[0].name, field.filter((e: any) => e.boss).length], [FIELD - 1, CHAPTERS[0].boss.name, 1]);
+  assertEquals(lineup(5, specOf(car), car).filter((e: any) => e.boss).length, 0);
 });

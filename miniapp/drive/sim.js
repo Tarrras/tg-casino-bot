@@ -24,7 +24,7 @@ export class Car {
     this.gear = 1; this.shift = 0; this.rpm = 0.15; this.steer = 0; this.nitro = 0.35; this.burn = false;
     this.health = 100; this.zone = [0, 0, 0, 0]; // front, rear, left, right
     this.out = 0; this.air = 0; this.stuck = 0; this.wrecked = false; this.safe = 0;
-    this.at = 0; this.lap = 0; this.prog = 0; this.done = 0; this.smash = 0; this.hits = 0;
+    this.at = 0; this.lap = 0; this.prog = 0; this.done = 0; this.smash = 0; this.hits = 0; this.broke = 0; this.fly = 0;
     this.lastBy = -1; this.boost = 1; this.speed = 0; this.axes();
   }
   axes() {
@@ -157,7 +157,7 @@ function scenery(race, c) {
       if (o.p.box ? !boxes(X, Z, fx, fz, hw, hl, o.x, o.z, o.sin, o.cos, o.p.box[0], o.p.box[1]) : !disc(X, Z, dx, dz, fx, fz, hw, hl, o.p.r * o.s)) continue;
       const vx = c.vx, vz = c.vz, sp = hyp(vx, vz), rx = hitX - c.x, rz = hitZ - c.z;
       if (!o.p.hard && sp > 1.6) {
-        race.broken[o.id] = 1; c.smash += o.p.pay; c.nitro = Math.min(1, c.nitro + o.p.pay * 0.011 * s.nitroGain);
+        race.broken[o.id] = 1; c.broke++; c.smash += o.p.pay; c.nitro = Math.min(1, c.nitro + o.p.pay * 0.011 * s.nitroGain);
         const take = Math.min((o.p.hold * 1200) / s.mass, sp * 0.35), jx = (-vx / sp) * take * s.mass, jz = (-vz / sp) * take * s.mass; c.push(jx, 0, jz, rx * 0.35, 0, rz * 0.35);
         race.emit({ t: "smash", car: c.id, id: o.id, vx, vz, x: hitX, z: hitZ, sp }); if (take > 1.2) dmg(race, c, take, rx, 0, rz, hitNx, 0, hitNz, -1);
         if (o.p.boom) blast(race, o, c.id); continue;
@@ -170,7 +170,7 @@ function scenery(race, c) {
 function blast(race, o, by) {
   race.emit({ t: "boom", car: by, x: o.x, y: o.y, z: o.z });
   for (const c of race.cars) { const dx = c.x - o.x, dz = c.z - o.z, d = hyp(dx, dz); if (d > 9 || Math.abs(c.y - o.y) > 6) continue; const k = 1 - d / 9, nx = d > 0.1 ? dx / d : 0, nz = d > 0.1 ? dz / d : 0; c.vx += nx * k * 5; c.vz += nz * k * 5; c.vy += k * 5.5; c.wx += nz * k * 1.6; c.wz -= nx * k * 1.6; if (k > 0.25) dmg(race, c, k * (c.id === by ? 5 : 8), -nx, 0, -nz, nx, 0, nz, c.id === by ? -1 : by); }
-  const c0 = cellOf(o.x, o.z); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const q of race.w.grid.get(c0 + a + b * ROW) ?? []) if (q.p.boom && !race.broken[q.id] && (q.x - o.x) ** 2 + (q.z - o.z) ** 2 < 30) { race.broken[q.id] = 1; race.emit({ t: "smash", car: by, id: q.id, vx: 0, vz: 0, x: q.x, z: q.z, sp: 0 }); blast(race, q, by); }
+  const c0 = cellOf(o.x, o.z); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const q of race.w.grid.get(c0 + a + b * ROW) ?? []) if (q.p.boom && !race.broken[q.id] && (q.x - o.x) ** 2 + (q.z - o.z) ** 2 < 30) { race.broken[q.id] = 1; race.cars[by].broke++; race.emit({ t: "smash", car: by, id: q.id, vx: 0, vz: 0, x: q.x, z: q.z, sp: 0 }); blast(race, q, by); }
 }
 // Results of the two overlap tests: the way out for the first body, how deep, and the point of contact.
 let hitNx = 0, hitNz = 0, hitDeep = 0, hitX = 0, hitZ = 0;
@@ -281,7 +281,7 @@ function drive(race, c, go) {
   }
   if (touching < 2) { // in the air the player can turn a little, and the car tries to land on its wheels
     c.air += DT; const lv = c.uy > 0 ? 1 : 0.4; tx += c.uz * -m * 1.6 * lv; tz += c.ux * m * 1.6 * lv; ty += (c.inSteer ?? 0) * m * 0.7;
-  } else { if (c.air > 0.7) { race.emit({ t: "land", car: c.id, air: c.air }); c.nitro = Math.min(1, c.nitro + c.air * 0.07 * s.nitroGain); } c.air = 0; }
+  } else { if (c.air > 0.7) { c.fly += c.air; race.emit({ t: "land", car: c.id, air: c.air }); c.nitro = Math.min(1, c.nitro + c.air * 0.07 * s.nitroGain); } c.air = 0; }
   c.vx += (fx / m) * DT; c.vy += (fy / m) * DT; c.vz += (fz / m) * DT; c.spin(tx * DT, ty * DT, tz * DT);
   const calm = touching ? 0.9965 : 0.9985; c.wx *= calm; c.wz *= calm; c.wy *= touching ? 0.997 : 0.999;
   const wl = Math.sqrt(c.wx * c.wx + c.wy * c.wy + c.wz * c.wz); if (wl > 11) { const k = 11 / wl; c.wx *= k; c.wy *= k; c.wz *= k; }
