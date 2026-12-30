@@ -108,8 +108,9 @@ export class Race {
     const lap = Math.floor(c.prog / n); if (lap > c.lap && go) { c.lap = lap; this.emit({ t: "lap", car: c.id, lap }); if (lap >= this.laps && !c.done) { c.done = this.tick - COUNTDOWN + 1; this.result.push(c.id); this.emit({ t: "finish", car: c.id, place: this.result.length }); } }
     c.speed = Math.sqrt(c.vx * c.vx + c.vy * c.vy + c.vz * c.vz);
     if (!go || c.out) return;
-    const lost = c.off > 70 || (c.uy < 0.35 && c.speed < 4) || (c.speed < 1.6 && (c.ai || c.keys & (GAS | BRAKE)));
-    c.stuck = lost ? c.stuck + 1 : Math.max(0, c.stuck - 3); if (c.stuck > (c.off > 70 ? 45 : c.ai ? 110 : 170) && !c.wrecked) this.respawn(c);
+    const sea = this.w.bio.sea, wet = sea !== undefined && c.y < sea; if (wet) { c.vx *= 0.96; c.vz *= 0.96; if (!c.wet) this.emit({ t: "splash", car: c.id, x: c.x, y: sea, z: c.z }); } c.wet = wet;
+    const lost = wet || c.off > 70 || (c.uy < 0.35 && c.speed < 4) || (c.speed < 1.6 && (c.ai || c.keys & (GAS | BRAKE)));
+    c.stuck = lost ? c.stuck + 1 : Math.max(0, c.stuck - 3); if (c.stuck > (c.off > 70 || wet ? 45 : c.ai ? 110 : 170) && !c.wrecked) this.respawn(c);
   }
   respawn(c) {
     const { road } = this.w, n = road.n, j = (c.at + 2) % n; ground(this.w, road.xs[j], road.zs[j], g0); const sp = c.done ? 5 : 11;
@@ -152,11 +153,17 @@ function scenery(race, c) {
         race.broken[o.id] = 1; c.smash += o.p.pay; c.nitro = Math.min(1, c.nitro + o.p.pay * 0.011 * s.nitroGain);
         const take = Math.min((o.p.hold * 1200) / s.mass, sp * 0.35), jx = (-vx / sp) * take * s.mass, jz = (-vz / sp) * take * s.mass; c.push(jx, 0, jz, rx * 0.35, 0, rz * 0.35);
         race.emit({ t: "smash", car: c.id, id: o.id, vx, vz, x: hitX, z: hitZ, sp }); if (take > 1.2) dmg(race, c, take, rx, 0, rz, hitNx, 0, hitNz, -1);
-        continue;
+        if (o.p.boom) blast(race, o, c.id); continue;
       }
       c.x += hitNx * hitDeep; c.z += hitNz * hitDeep; const ry = -s.ride * 0.25, dv = bounce(c, hitNx, hitNz, rx, ry, rz, 0.18, 0.3); if (dv > 0) dmg(race, c, dv, rx, ry, rz, hitNx, 0, hitNz, -1);
     }
   }
+}
+/** A gas bottle goes off: throws the cars around it and sets off the bottles next to it. */
+function blast(race, o, by) {
+  race.emit({ t: "boom", car: by, x: o.x, y: o.y, z: o.z });
+  for (const c of race.cars) { const dx = c.x - o.x, dz = c.z - o.z, d = hyp(dx, dz); if (d > 9 || Math.abs(c.y - o.y) > 6) continue; const k = 1 - d / 9, nx = d > 0.1 ? dx / d : 0, nz = d > 0.1 ? dz / d : 0; c.vx += nx * k * 5; c.vz += nz * k * 5; c.vy += k * 5.5; c.wx += nz * k * 1.6; c.wz -= nx * k * 1.6; if (k > 0.25) dmg(race, c, k * (c.id === by ? 5 : 8), -nx, 0, -nz, nx, 0, nz, c.id === by ? -1 : by); }
+  const c0 = cellOf(o.x, o.z); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const q of race.w.grid.get(c0 + a + b * ROW) ?? []) if (q.p.boom && !race.broken[q.id] && (q.x - o.x) ** 2 + (q.z - o.z) ** 2 < 30) { race.broken[q.id] = 1; race.emit({ t: "smash", car: by, id: q.id, vx: 0, vz: 0, x: q.x, z: q.z, sp: 0 }); blast(race, q, by); }
 }
 // Results of the two overlap tests: the way out for the first body, how deep, and the point of contact.
 let hitNx = 0, hitNz = 0, hitDeep = 0, hitX = 0, hitZ = 0;
@@ -256,7 +263,7 @@ function drive(race, c, go) {
     // Sideways forces act a little above the road, so that cars lean but do not trip over their own tyres.
     const lift = s.ride * s.trip, ex = q.ox + c.ux * lift, ey = q.oy + c.uy * lift, ez = q.oz + c.uz * lift; tx += ey * Z - ez * Y; ty += ez * X - ex * Z; tz += ex * Y - ey * X;
   }
-  c.road = road; c.touch = touching;
+  c.road = road; c.touch = touching; if (!touching && w.def.gravity) fy += m * G * (1 - w.def.gravity);
   // Air: drag, pressing down, nitro.
   const v = c.speed0, drag = -s.drag * v; fx += drag * c.vx; fy += drag * c.vy * 0.5; fz += drag * c.vz; if (touching) { const d = s.down * v * v; fx -= c.ux * d; fy -= c.uy * d; fz -= c.uz * d; }
   if (c.burn) { const f = s.nitroF * (touching ? 1 : 0.45); fx += c.fx * f; fy += c.fy * f; fz += c.fz * f; }

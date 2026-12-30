@@ -3,6 +3,8 @@ import * as THREE from "../hall/vendor/three.min.js";
 import { CELL, HALF, heightAt, N, PROPS } from "./world.js";
 import { fbm, noise2, rng } from "./dmath.js";
 import { SKIES } from "./maps.js";
+import { Kit, SHAPES } from "./kit.js";
+import { ARCHES, LOOKS, TINTS } from "./things.js"; // things.js adds its shapes to SHAPES
 
 const PI = Math.PI, C = (h) => new THREE.Color(h), glsl = (c) => { c = c.isColor ? c : C(c); return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`; }, num = (v) => (Number.isInteger(v) ? v + ".0" : String(v));
 
@@ -29,6 +31,7 @@ export function buildSky(scene, renderer, sky, noise) {
       vec3 c = mix(${glsl(sky.horizon)}, ${glsl(sky.zenith)}, pow(clamp(y, 0.0, 1.0), 0.55)); c = mix(c, ${glsl(sky.glow)} * 1.25, pow(s, 6.0) * (1.0 - clamp(y * 1.6, 0.0, 0.85)) * 0.85);
       if (y > 0.01) { vec2 q = d.xz / (y + 0.13); float n = texture2D(map, q * 0.055 + t * 0.0006).a * 0.6 + texture2D(map, q * 0.16 - t * 0.0011).a * 0.4; float k = smoothstep(${num(1.02 - sky.clouds)}, ${num(1.32 - sky.clouds)}, n + 0.25) * smoothstep(0.01, 0.18, y);
         float lit = smoothstep(0.2, 0.9, texture2D(map, q * 0.055 + S.xz * 0.02 + t * 0.0006).a); vec3 cl = mix(mix(${glsl(sky.horizon)}, vec3(1.0), 0.45) * 1.15, ${glsl(sky.zenith)} * 0.75 + 0.12, lit * 0.6) + ${glsl(sky.sunColor)} * pow(s, 8.0) * 0.6; c = mix(c, cl, k * 0.85); }
+      ${sky.night || sky.stars ? "{ vec3 g = floor(d * 170.0); float r = fract(sin(dot(g, vec3(12.98, 78.23, 37.71))) * 43758.5); c += step(0.9968, r) * smoothstep(0.02, 0.3, y) * (0.35 + fract(r * 991.0)) * vec3(0.9, 0.95, 1.0); }" : ""}
       c += ${glsl(sky.sunColor)} * (pow(s, 900.0) * 18.0 * soft + pow(s, 60.0) * 0.35); if (y < 0.0) c = mix(c, ${glsl(sky.ground)} * 0.55, smoothstep(0.0, -0.12, y) * (1.0 - soft)); gl_FragColor = vec4(c, 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -107,20 +110,9 @@ export class Ground {
 }
 
 // ---------- shapes of the things on the map ----------
-/** Coloured pieces glued into one geometry. */
-export class Kit {
-  constructor() { this.list = []; }
-  add(geo, color, [x = 0, y = 0, z = 0] = [], [rx = 0, ry = 0, rz = 0] = [], [sx = 1, sy = 1, sz = 1] = [], shade = 0) {
-    const g = geo.index ? geo.toNonIndexed() : geo.clone(); for (const k of Object.keys(g.attributes)) if (k !== "position" && k !== "normal") g.deleteAttribute(k); g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz)));
-    const c = C(color), n = g.attributes.position.count, a = new Float32Array(n * 3), R = rng(n + this.list.length); for (let i = 0; i < n; i += 3) { const k = 1 + (R() - 0.5) * shade; for (let j = 0; j < 3; j++) { a[(i + j) * 3] = c.r * k; a[(i + j) * 3 + 1] = c.g * k; a[(i + j) * 3 + 2] = c.b * k; } } g.setAttribute("color", new THREE.BufferAttribute(a, 3)); this.list.push(g); return this;
-  }
-  box(c, p, s, r, shade) { return this.add(new THREE.BoxGeometry(...s), c, p, r, [], shade); }
-  cyl(c, p, [a, b, h, seg = 12], r, shade) { return this.add(new THREE.CylinderGeometry(a, b, h, seg), c, p, r, [], shade); }
-  done() { return THREE.mergeGeometries(this.list); }
-}
 const WOOD = [0x8a6a45, 0x7b5c3a, 0x96774f, 0x6f5234];
 const prism = (w, h, d) => { const s = new THREE.Shape(); s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(0, h); s.closePath(); const g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }); g.translate(0, 0, -d / 2); return g; };
-export const SHAPES = {
+Object.assign(SHAPES, {
   fence() { const k = new Kit(); for (const z of [-1.45, 0, 1.45]) k.box(WOOD[1], [0, 0.55, z], [0.1, 1.15, 0.1]); for (let i = 0; i < 3; i++) k.box(WOOD[i], [0.06, 0.3 + i * 0.32, 0], [0.035, 0.16, 3.1], [(i - 1) * 0.012, 0, 0], 0.15); return k.done(); },
   hay() { const k = new Kit(); k.add(new THREE.CylinderGeometry(0.72, 0.72, 1.3, 18, 1), 0xc9a24a, [0, 0.72, 0], [0, 0, PI / 2], [], 0.28); for (const x of [-0.35, 0.35]) k.add(new THREE.TorusGeometry(0.725, 0.018, 4, 18), 0x8f6f2c, [x, 0.72, 0], [0, PI / 2, 0]); k.add(new THREE.RingGeometry(0.05, 0.62, 18, 3), 0xb58d3a, [0.655, 0.72, 0], [0, PI / 2, 0], [], 0.5); k.add(new THREE.RingGeometry(0.05, 0.62, 18, 3), 0xb58d3a, [-0.655, 0.72, 0], [0, -PI / 2, 0], [], 0.5); return k.done(); },
   barrel(c = 0xb8401f) { const k = new Kit(); k.cyl(c, [0, 0.47, 0], [0.32, 0.32, 0.92, 18]); for (const y of [0.05, 0.33, 0.62, 0.9]) k.cyl(0x7a2a16, [0, y, 0], [0.338, 0.338, 0.045, 18]); k.cyl(0x55504a, [0, 0.935, 0], [0.29, 0.29, 0.01, 18]); k.box(0xe8d9a8, [0, 0.47, 0.318], [0.24, 0.2, 0.02]); return k.done(); },
@@ -143,10 +135,11 @@ export const SHAPES = {
     const win = (x, z, ry) => { const c = Math.cos(ry), s = Math.sin(ry); k.box(0xf4f1ea, [x, 2.15, z], [1.35, 1.5, 0.1], [0, ry, 0]); k.box(0x26323c, [x + s * 0.03, 2.15, z + c * 0.03], [1.12, 1.27, 0.1], [0, ry, 0]); k.box(0xf4f1ea, [x + s * 0.05, 2.15, z + c * 0.05], [0.06, 1.27, 0.1], [0, ry, 0]); for (const q of [-1, 1]) k.box([0x3e6f8a, 0x6f8a3e, 0x8a5a3e][v % 3], [x + c * q * 0.95, 2.15, z - s * q * 0.95], [0.5, 1.5, 0.06], [0, ry, 0]); };
     win(-3, D / 2, 0); win(3, D / 2, 0); win(W / 2, 1.6, PI / 2); win(W / 2, -1.8, PI / 2); win(-W / 2, 0, -PI / 2); win(-2.5, -D / 2, PI); win(2.5, -D / 2, PI); k.box(0x6b4a2f, [0, 1.65, D / 2], [1.15, 2.3, 0.14]); k.box(0x8b8378, [0, 0.3, D / 2 + 0.6], [2, 0.5, 1.2]); k.box(roof, [0, 3.05, D / 2 + 0.75], [2.4, 0.09, 1.6], [0.16, 0, 0]); for (const x of [-1.05, 1.05]) k.box(0xe9e2d0, [x, 1.7, D / 2 + 1.35], [0.12, 2.7, 0.12]); return k.done();
   },
-};
+});
 
 // ---------- trees ----------
 function leafTexture(kind) {
+  if (kind === "palm") { const c = document.createElement("canvas"); c.width = c.height = 8; const g = c.getContext("2d"); g.fillStyle = "#e8e8e8"; g.fillRect(0, 0, 8, 8); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
   const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d"), R = rng(kind === "fir" ? 5 : 3);
   if (kind === "fir") { for (let i = 0; i < 26; i++) { const y = 20 + i * 8.6, w = 24 + i * 3.6; g.strokeStyle = `hsl(0 0% ${52 + R() * 40}%)`; for (let s = -1; s <= 1; s += 2) for (let j = 0; j < 9; j++) { g.lineWidth = 3; g.beginPath(); const x = 128 + s * (j / 9) * w; g.moveTo(x, y + j * 1.5); g.lineTo(x + s * 11, y + 12 + R() * 9); g.stroke(); } } }
   else for (let i = 0; i < 420; i++) { const a = R() * 6.283, r = Math.sqrt(R()) * 104, x = 128 + Math.cos(a) * r, y = 128 + Math.sin(a) * r * 0.94, s = 7 + R() * 8; g.fillStyle = `hsl(0 0% ${46 + R() * 50}%)`; g.save(); g.translate(x, y); g.rotate(R() * 6.283); g.beginPath(); g.ellipse(0, 0, s, s * 0.52, 0, 0, 6.283); g.fill(); g.restore(); }
@@ -157,18 +150,29 @@ const KINDS = {
   poplar: { h: 14, trunk: 2.4, crown: [[0, 3.6, 0, 1.3], [0, 5.6, 0, 1.5], [0, 7.7, 0, 1.45], [0, 9.8, 0, 1.2], [0, 11.8, 0, 0.8]], cards: 30, size: 2.1 },
   birch: { h: 10, trunk: 4, crown: [[0, 6, 0, 1.8], [0.7, 7.4, 0.2, 1.5], [-0.6, 7, -0.4, 1.5], [0, 8.8, 0, 1.2]], cards: 26, size: 2 },
   fir: { h: 12, trunk: 1.4, fir: true, cards: 0 },
+  maple: { h: 9, trunk: 2.8, crown: [[0, 5.4, 0, 2.5], [1.3, 4.7, -0.5, 1.8], [-1.3, 5, 0.6, 1.9], [0, 7.3, 0, 1.7]], cards: 32, size: 2.4 },
+  sakura: { h: 7.5, trunk: 2.4, crown: [[0, 4.8, 0, 2.2], [2, 4.4, 0.7, 1.8], [-1.9, 4.6, -0.8, 1.9], [0.4, 5.9, -1.2, 1.7], [-0.4, 4.4, 1.9, 1.7]], cards: 38, size: 2.3 },
+  palm: { h: 10, trunk: 8.4, palm: true, cards: 0 },
+  dead: { h: 7, trunk: 2.6, dead: true, cards: 0 },
 };
 /** [trunk, leaves] of one tree. */
 function treeShape(kind) {
-  const K = KINDS[kind], R = rng(kind.length * 31), tr = new Kit(), bark = kind === "birch" ? 0xd9d5ca : 0x5b4632; tr.cyl(bark, [0, K.h * 0.3, 0], [0.1, 0.27, K.h * 0.62, 7], [], 0.2); if (!K.fir) for (let i = 0; i < 4; i++) { const a = i * 1.7; tr.cyl(bark, [Math.cos(a) * 0.55, K.trunk + 0.9 + i * 0.2, Math.sin(a) * 0.55], [0.04, 0.1, 1.9, 5], [Math.sin(a) * 0.65, 0, -Math.cos(a) * 0.65]); }
+  const K = KINDS[kind], R = rng(kind.length * 31), tr = new Kit(), bark = kind === "birch" ? 0xd9d5ca : kind === "sakura" ? 0x4a3834 : 0x5b4632; if (K.palm) { for (let i = 0; i < 8; i++) { const t = i / 8, x = t * t * 1.5; tr.cyl(0x8a7350, [x, 0.55 + i * 1.08, 0], [0.15 - t * 0.03, 0.19 - t * 0.03, 1.15, 7], [0, 0, -t * 0.34], 0.2); } for (let i = 0; i < 3; i++) tr.add(new THREE.SphereGeometry(0.17, 7, 5), 0x5b4028, [1.5 + Math.cos(i * 2.1) * 0.26, 8.6, Math.sin(i * 2.1) * 0.26]); }
+  else if (K.dead) { tr.cyl(0x6a5a4a, [0, 2, 0], [0.13, 0.3, 4.4, 7], [], 0.2); for (let i = 0; i < 9; i++) { const a = i * 2.4, y = 1.9 + i * 0.36, l = 2.6 - i * 0.16, t = 0.95 - i * 0.05; tr.cyl(0x6a5a4a, [Math.cos(a) * l * 0.4 * Math.sin(t), y + l * 0.45 * Math.cos(t), Math.sin(a) * l * 0.4 * Math.sin(t)], [0.025, 0.09, l, 5], [Math.sin(a) * t, 0, -Math.cos(a) * t], 0.2); } }
+  else tr.cyl(bark, [0, K.h * 0.3, 0], [0.1, 0.27, K.h * 0.62, 7], [], 0.2); if (!K.fir && !K.palm && !K.dead) for (let i = 0; i < 4; i++) { const a = i * 1.7; tr.cyl(bark, [Math.cos(a) * 0.55, K.trunk + 0.9 + i * 0.2, Math.sin(a) * 0.55], [0.04, 0.1, 1.9, 5], [Math.sin(a) * 0.65, 0, -Math.cos(a) * 0.65]); }
   const p = [], n = [], u = [], c = [], quad = (o, ax, ay, nm, sh, uv = [0, 0, 1, 1]) => { const q = [[-1, -1, uv[0], uv[1]], [1, -1, uv[2], uv[1]], [1, 1, uv[2], uv[3]], [-1, 1, uv[0], uv[3]]].map(([x, y, s, t]) => [o.x + ax.x * x + ay.x * y, o.y + ax.y * x + ay.y * y, o.z + ax.z * x + ay.z * y, s, t]); for (const i of [0, 1, 2, 0, 2, 3]) { p.push(q[i][0], q[i][1], q[i][2]); u.push(q[i][3], q[i][4]); const v = nm(q[i]); n.push(v.x, v.y, v.z); const k = sh(q[i]); c.push(k, k, k); } };
-  if (K.fir) for (let l = 0; l < 7; l++) { const y = 1.5 + l * 1.42, r = 2.7 * (1 - l / 8.2), m = 6; for (let i = 0; i < m; i++) { const a = (i / m) * 6.283 + l * 0.5, dx = Math.cos(a), dz = Math.sin(a); quad(new THREE.Vector3(dx * r * 0.5, y + 0.55, dz * r * 0.5), new THREE.Vector3(-dz * r * 0.62, 0, dx * r * 0.62), new THREE.Vector3(-dx * r * 0.52, 0.85, -dz * r * 0.52), () => new THREE.Vector3(dx * 0.7, 0.7, dz * 0.7), (q) => 0.5 + 0.5 * Math.min(1, Math.hypot(q[0], q[2]) / r) * (0.7 + l * 0.05)); } }
+  if (K.dead) quad(new THREE.Vector3(0, 5.6, 0), new THREE.Vector3(0.01, 0, 0), new THREE.Vector3(0, 0.01, 0), () => new THREE.Vector3(0, 1, 0), () => 0.5);
+  else if (K.palm) for (let i = 0; i < 11; i++) { const a = i * 2.399, dx = Math.cos(a), dz = Math.sin(a), up = 0.5 - (i % 3) * 0.32; let px = 1.55, py = 8.75, pz = 0; for (let j = 0; j < 4; j++) { const s = up - j * 0.42, l = 0.82, qx = px + dx * l, qy = py + s * l, qz = pz + dz * l, w = [0.42, 0.62, 0.5, 0.26][j]; for (const m of [-1, 1]) quad(new THREE.Vector3((px + qx) / 2 - dz * w * 0.5 * m, (py + qy) / 2 - w * 0.22, (pz + qz) / 2 + dx * w * 0.5 * m), new THREE.Vector3(-dz * w * 0.5 * m, -w * 0.24, dx * w * 0.5 * m), new THREE.Vector3((qx - px) / 2, (qy - py) / 2, (qz - pz) / 2), () => new THREE.Vector3(dx * 0.4, 0.9, dz * 0.4), () => 0.55 + j * 0.13, [0.4, 0.4, 0.6, 0.6]); px = qx; py = qy; pz = qz; } }
+  else if (K.fir) for (let l = 0; l < 7; l++) { const y = 1.5 + l * 1.42, r = 2.7 * (1 - l / 8.2), m = 6; for (let i = 0; i < m; i++) { const a = (i / m) * 6.283 + l * 0.5, dx = Math.cos(a), dz = Math.sin(a); quad(new THREE.Vector3(dx * r * 0.5, y + 0.55, dz * r * 0.5), new THREE.Vector3(-dz * r * 0.62, 0, dx * r * 0.62), new THREE.Vector3(-dx * r * 0.52, 0.85, -dz * r * 0.52), () => new THREE.Vector3(dx * 0.7, 0.7, dz * 0.7), (q) => 0.5 + 0.5 * Math.min(1, Math.hypot(q[0], q[2]) / r) * (0.7 + l * 0.05)); } }
   else { const mid = new THREE.Vector3(0, K.h * 0.6, 0); for (let i = 0; i < K.cards; i++) { const b = K.crown[i % K.crown.length], a = R() * 6.283, e = Math.acos(R.range(-0.75, 1)), d = new THREE.Vector3(Math.sin(e) * Math.cos(a), Math.cos(e), Math.sin(e) * Math.sin(a)), o = new THREE.Vector3(b[0], b[1], b[2]).addScaledVector(d, b[3] * R.range(0.5, 0.85)), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), d.clone().add(new THREE.Vector3(R() - 0.5, R() - 0.5, R() - 0.5).multiplyScalar(1.1)).normalize()), s = (K.size / 2) * R.range(0.8, 1.15), roll = R() * 6; const ax = new THREE.Vector3(Math.cos(roll), Math.sin(roll), 0).applyQuaternion(q).multiplyScalar(s), ay = new THREE.Vector3(-Math.sin(roll), Math.cos(roll), 0).applyQuaternion(q).multiplyScalar(s); quad(o, ax, ay, (v) => new THREE.Vector3(v[0] - mid.x, (v[1] - mid.y) * 0.8 + 1.2, v[2] - mid.z).normalize(), (v) => 0.42 + 0.58 * Math.min(1, Math.hypot(v[0] - b[0], v[1] - b[1] + 0.8, v[2] - b[2]) / (b[3] + 0.4))); } }
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(n, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(u, 2)); g.setAttribute("color", new THREE.Float32BufferAttribute(c, 3)); return [tr.done(), g, K];
 }
 const sway = (mat, time) => { mat.onBeforeCompile = (s) => { s.uniforms.time = time; s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nuniform float time;").replace("#include <begin_vertex>", "#include <begin_vertex>\n#ifdef USE_INSTANCING\nfloat ph = instanceMatrix[3].x * 0.3 + instanceMatrix[3].z * 0.2; transformed.x += sin(time * 1.3 + ph + position.y * 0.4) * 0.018 * position.y; transformed.z += cos(time * 1.7 + ph) * 0.012 * position.y;\n#endif");
   // Leaves and grass are lit by the direction their crown faces, on both sides alike, and let some sun through.
   s.fragmentShader = s.fragmentShader.replace("#include <normal_fragment_begin>", "vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal; float faceDirection = 1.0;"); }; return mat; };
+
+/** Vertex colours above 1 are lamps and windows: dark glass by day, their own light when the lights are on. */
+export const glow = (mat, lights) => { mat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace("#include <color_fragment>", `vec3 lamp = vec3(0.0); if (min(vColor.r, min(vColor.g, vColor.b)) > 1.0) { lamp = (vColor.rgb - 1.0) * ${num(lights * 0.62)}; diffuseColor.rgb = mix((vColor.rgb - 1.0) * 0.35 + vec3(0.03, 0.045, 0.06), vec3(0.02), ${num(lights)}); } else diffuseColor.rgb *= vColor.rgb;`).replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += lamp;"); }; return mat; };
 
 /** Many copies of one shape, of which only the near ones are drawn. */
 class Herd {
@@ -186,8 +190,8 @@ const mtx = (x, y, z, ry, s = 1, sy = s) => { const c = Math.cos(ry), n = Math.s
 
 export class Scenery {
   constructor(scene, renderer, w, time) {
-    this.w = w; this.herds = []; this.time = time; const { bio, props } = w, solid = (this.solid = new THREE.MeshLambertMaterial({ vertexColors: true })), R = rng(w.S + 400);
-    const byType = {}; for (const o of props) (byType[o.type === "tree" || o.type === "sapling" ? "tree:" + o.kind : o.type === "house" ? "house:" + (o.look % 4) : o.type] ??= []).push(o);
+    this.w = w; this.herds = []; this.time = time; const { bio, props } = w, solid = (this.solid = glow(new THREE.MeshLambertMaterial({ vertexColors: true }), SKIES[w.def.sky].lights)), R = rng(w.S + 400);
+    const byType = {}; for (const o of props) if (!o.hidden) (byType[o.type === "tree" || o.type === "sapling" ? "tree:" + o.kind : LOOKS[o.type] ? `${o.type}:${o.look % LOOKS[o.type]}` : o.type] ??= []).push(o);
     this.shapes = {}; this.of = new Map();
     for (const [key, list] of Object.entries(byType)) {
       const [type, kind] = key.split(":");
@@ -199,13 +203,26 @@ export class Scenery {
         const pic = snap(renderer, trunk, leaves, map, K), pg = new THREE.PlaneGeometry(pic.w, pic.h); pg.translate(0, pic.h / 2, 0); const p2 = pg.clone(); p2.rotateY(PI / 2); const cross = THREE.mergeGeometries([pg, p2]), nn = cross.attributes.normal; for (let i = 0; i < nn.count; i++) nn.setXYZ(i, 0.25, 0.9, 0.25);
         this.herds.push(new Herd(scene, [[cross, sway(new THREE.MeshLambertMaterial({ map: pic.map, alphaTest: 0.35, side: THREE.DoubleSide }), { value: 0 })]], items, { near: 150, far: 1500, shadow: false, receive: false }));
       } else {
-        const geo = SHAPES[type](Number(kind) || 0); this.shapes[type] = geo; const items = list.map((o) => { const it = { x: o.x, z: o.z, m: mtx(o.x, o.y, o.z, Math.atan2(o.sin, o.cos)) }; this.of.set(o.id, it); return it; });
-        this.herds.push(new Herd(scene, [[geo, solid]], items, { far: type === "house" || type === "silo" ? 1400 : type === "cone" ? 160 : 330 }));
+        const geo = SHAPES[type](Number(kind) || 0), tints = type === "cliff" || type === "rock" ? [bio.rock] : TINTS[type]; this.shapes[type] = geo; const items = list.map((o) => { const it = { x: o.x, z: o.z, m: mtx(o.x, o.y, o.z, Math.atan2(o.sin, o.cos)), tint: tints ? C(tints[o.look % tints.length]) : undefined }; this.of.set(o.id, it); return it; });
+        this.herds.push(new Herd(scene, [[geo, solid]], items, { far: PROPS[type].h > 12 ? 1500 : type === "seats" ? 420 : PROPS[type].hard ? 900 : PROPS[type].h < 1 ? 170 : 300 }));
       }
     }
+    const arches = {}; for (const o of w.decor) (arches[o.type] ??= []).push(o); for (const [t, list] of Object.entries(arches)) this.herds.push(new Herd(scene, [[ARCHES[t](w.hw + 1.6), solid]], list.map((o) => ({ x: o.x, z: o.z, m: mtx(o.x, o.y, o.z, Math.atan2(o.sin, o.cos)) })), { far: 600 }));
+    this.pools(scene, bio);
     if (w.rampList.length) this.herds.push(new Herd(scene, [[SHAPES.ramp(), solid]], w.rampList.map((r) => { const s = r.up / (2 * r.l); return { x: r.x, z: r.z, m: mtx(r.x, r.y, r.z, Math.atan2(r.sin, r.cos)), s }; }), { far: 700 }));
     this.gate(scene); this.grass(scene, R); this.last = -1; this.k = 1;
   }
+  /** Pools of light under the lamps at night, and the sea. */
+  pools(scene, bio) {
+    const sky = SKIES[this.w.def.sky]; if (sky.lights >= 1) {
+      const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d"), q = g.createRadialGradient(32, 32, 1, 32, 32, 31); q.addColorStop(0, "rgba(255,255,255,.85)"); q.addColorStop(0.35, "rgba(255,255,255,.35)"); q.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = q; g.fillRect(0, 0, 64, 64); const map = new THREE.CanvasTexture(c), geo = new THREE.PlaneGeometry(1, 1); geo.rotateX(-PI / 2);
+      const items = []; for (const o of this.w.props) { const r = o.type === "lamp" ? 13 : o.type === "lantern" ? 5 : o.type === "kiosk" || o.type === "shop" ? 12 : o.type === "fuel" ? 17 : 0; if (!r) continue; const f = o.type === "shop" ? 7 : o.type === "kiosk" ? 2 : 0, l = o.type === "lamp" ? 1.7 : 0, x = o.x + o.sin * f - o.cos * l, z = o.z + o.cos * f + o.sin * l, it = { x, z, m: mtx(x, heightAt(this.w, x, z) + 0.16, z, 0, r, 1), tint: C(o.type === "lantern" ? 0xff9a4a : 0xffc98a).multiplyScalar(0.5) }; if (o.type === "lamp") this.of.set("pool" + o.id, it); items.push(it); }
+      if (items.length) this.herds.push(new Herd(scene, [[geo, new THREE.MeshBasicMaterial({ map, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, fog: false })]], items, { far: 420, shadow: false, receive: false }));
+    }
+    if (bio.sea !== undefined) { const m = new THREE.MeshStandardMaterial({ color: sky.night ? 0x0a2030 : 0x1f7f92, roughness: 0.12, metalness: 0.1, transparent: true, opacity: 0.86 }), t = this.time; m.onBeforeCompile = (s) => { s.uniforms.time = t; s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vP;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvP = position.xz;"); s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 vP; uniform float time;").replace("#include <normal_fragment_maps>", "vec3 wv = vec3(sin(vP.x * 0.9 + time * 1.3) + sin(vP.y * 0.63 - time) + sin((vP.x + vP.y) * 0.21 + time * 0.7) * 1.5, 0.0, cos(vP.y * 0.8 + time * 1.1) + sin(vP.x * 0.47 - vP.y * 0.3 + time * 0.9) * 1.4) * 0.035; normal = normalize(normal + (viewMatrix * vec4(wv, 0.0)).xyz);"); }; const q = new THREE.PlaneGeometry(9000, 9000); q.rotateX(-PI / 2); const sea = new THREE.Mesh(q, m); sea.position.y = bio.sea; scene.add(sea); this.sea = sea; }
+  }
+  /** Shape and colour of one thing, for the moment it flies. */
+  lookOf(o) { return { geo: this.shapes[o.type], tint: this.of.get(o.id)?.tint }; }
   /** The start arch. */
   gate(scene) {
     const { road, hw } = this.w, i = road.start, k = new Kit(), W = hw + 1.6; for (const s of [-1, 1]) { for (const z of [-0.35, 0.35]) k.cyl(0x2a2b2f, [s * W, 3, z], [0.05, 0.05, 6, 6]); for (let j = 0; j < 7; j++) k.box(0x2a2b2f, [s * W, 0.5 + j * 0.85, 0], [0.05, 0.05, 0.9], [j % 2 ? 0.8 : -0.8, 0, 0]); } k.box(0xd32f1e, [0, 6.1, 0], [W * 2 + 0.5, 1.25, 0.8]);
@@ -220,11 +237,11 @@ export class Scenery {
   growGrass(p, dir) {
     const step = 1.9, reach = 52, fx = p.x + dir.x * 30, fz = p.z + dir.z * 30; if (!this.tufts || !this.tufts.visible || Math.hypot(fx - this.tuftAt.x, fz - this.tuftAt.y) < 9) return; this.tuftAt.set(fx, fz); const a = this.tufts.instanceMatrix.array, col = this.tufts.instanceColor.array, { w } = this, hw = w.hw; let n = 0;
     const x0 = Math.floor((fx - reach) / step), z0 = Math.floor((fz - reach) / step), m = Math.ceil((reach * 2) / step);
-    for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) { const gx = x0 + i, gz = z0 + j, r1 = noise2(gx * 7.13 + 0.5, gz * 3.71 + 0.5, 1), r2 = noise2(gx * 2.77 + 0.5, gz * 9.31 + 0.5, 2), x = (gx + r1 * 0.8) * step, z = (gz + r2 * 0.8) * step; if ((x - fx) ** 2 + (z - fz) ** 2 > reach * reach || n >= 5200) continue; const ix = Math.round((x + HALF) / CELL), iz = Math.round((z + HALF) / CELL); if (ix < 1 || iz < 1 || ix > N - 2 || iz > N - 2) continue; const d = Math.abs(w.D[iz * N + ix]); if (d < hw + 2.2 || (d < hw + 5 && r1 > 0.1)) continue;
-      const s = 0.75 + (r1 + 1) * 0.42, y = heightAt(w, x, z) - 0.05; a.set(mtx(x, y, z, r2 * 3, s, s * (0.8 + (r2 + 1) * 0.35)), n * 16); const k = 0.72 + (r2 + 1) * 0.26; col[n * 3] = this.tuftBase.r * k * (1 + r1 * 0.18); col[n * 3 + 1] = this.tuftBase.g * k; col[n * 3 + 2] = this.tuftBase.b * k; n++; }
+    for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) { const gx = x0 + i, gz = z0 + j, r1 = noise2(gx * 7.13 + 0.5, gz * 3.71 + 0.5, 1), r2 = noise2(gx * 2.77 + 0.5, gz * 9.31 + 0.5, 2), x = (gx + r1 * 0.8) * step, z = (gz + r2 * 0.8) * step; if ((x - fx) ** 2 + (z - fz) ** 2 > reach * reach || n >= 5200) continue; const ix = Math.round((x + HALF) / CELL), iz = Math.round((z + HALF) / CELL); if (ix < 1 || iz < 1 || ix > N - 2 || iz > N - 2) continue; const d = Math.abs(w.D[iz * N + ix]); if (d < hw + 2.2 || (d < hw + 5 && r1 > 0.1) || (w.bio.sparse && noise2(gx * 0.17, gz * 0.17, 8) < 0.25)) continue;
+      const s = 0.75 + (r1 + 1) * 0.42, y = heightAt(w, x, z) - 0.05; if (w.bio.sea !== undefined && y < w.bio.sea + 1.4) continue; a.set(mtx(x, y, z, r2 * 3, s, s * (0.8 + (r2 + 1) * 0.35)), n * 16); const k = 0.72 + (r2 + 1) * 0.26; col[n * 3] = this.tuftBase.r * k * (1 + r1 * 0.18); col[n * 3 + 1] = this.tuftBase.g * k; col[n * 3 + 2] = this.tuftBase.b * k; n++; }
     this.tufts.count = n; this.tufts.instanceMatrix.needsUpdate = true; this.tufts.instanceColor.needsUpdate = true;
   }
-  hide(id) { const it = this.of.get(id); if (it) { it.gone = true; this.last = -1; } }
+  hide(id) { for (const k of [id, "pool" + id]) { const it = this.of.get(k); if (it) { it.gone = true; this.last = -1; } } }
   restore() { for (const h of this.herds) for (const i of h.items) i.gone = false; this.last = -1; }
   update(t, p, dir) { this.growGrass(p, dir); if (t - this.last < 0.16 && this.last >= 0) return; this.last = t; for (const h of this.herds) h.update(p, dir, this.k); }
 }
@@ -233,4 +250,4 @@ function snap(renderer, trunk, leaves, map, K) {
   const w = K.h * 0.85, h = K.h * 1.04, rt = new THREE.WebGLRenderTarget(160, 192, { colorSpace: THREE.SRGBColorSpace, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), s = new THREE.Scene(), cam = new THREE.OrthographicCamera(-w / 2, w / 2, h, 0, 0.1, 100); cam.position.z = 50;
   s.add(new THREE.Mesh(leaves, new THREE.MeshBasicMaterial({ map, alphaTest: 0.4, side: THREE.DoubleSide, vertexColors: true })), new THREE.Mesh(trunk, new THREE.MeshBasicMaterial({ vertexColors: true }))); const tm = renderer.toneMapping, c = new THREE.Color(), al = renderer.getClearAlpha(); renderer.getClearColor(c); renderer.toneMapping = THREE.NoToneMapping; renderer.setClearColor(0x808080, 0); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(s, cam); renderer.setRenderTarget(null); renderer.setClearColor(c, al); renderer.toneMapping = tm; return { map: rt.texture, w, h };
 }
-export { C, mtx, SKIES, PROPS };
+export { C, mtx, SKIES, PROPS, Kit, SHAPES };

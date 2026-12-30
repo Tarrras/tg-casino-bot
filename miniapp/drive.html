@@ -53,6 +53,7 @@
   @media (prefers-reduced-motion: reduce) { #pops div { animation-duration: 1.5s; } }
   #trial { position: fixed; right: 66px; top: calc(var(--top) + 44px); font-size: 11px; opacity: .8; z-index: 21; pointer-events: none; text-shadow: 0 1px 4px #000; } body:not(.home) #trial { display: none; }
   #title p { max-width: calc(100vw - 40px); }
+  #zone { position: absolute; left: 0; right: 0; top: calc(var(--top) + 92px); text-align: center; font: 26px "Russo One", sans-serif; opacity: 0; text-shadow: 0 2px 12px rgba(0, 0, 0, .8); } #zone.on { animation: zone 2.8s both; } @keyframes zone { 0% { opacity: 0; transform: translateY(14px); } 14%, 70% { opacity: 1; transform: none; } 100% { opacity: 0; } } @media (orientation: landscape) { #zone { top: calc(var(--top) + 6px); } }
 </style>
 </head>
 <body>
@@ -60,7 +61,7 @@
 <div class="race">
   <div id="place" class="r"></div><div id="lap"></div><canvas id="map" width="208" height="208"></canvas>
   <button id="menuBtn" aria-label="Пауза"><svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg></button>
-  <div id="pops"></div><div id="count" class="r"></div>
+  <div id="zone"></div><div id="pops"></div><div id="count" class="r"></div>
   <div id="dash"><div id="kmh" class="r">0</div><div id="gear">км/год</div><div class="bar" id="nos"><i></i></div><div class="bar" id="hp"><i></i></div></div>
   <div class="pad" id="steer"><div id="knob"><b style="left:12px"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></b><b style="right:12px"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></b><i><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.4"/><path d="M3.4 10.5h6.2M14.4 10.5h6.2M12 14.4V21"/></svg></i></div></div>
   <div class="pedal" id="pHand">Ручник</div><div class="pedal" id="pBrake">Гальмо</div><div class="pedal" id="pNos">Нітро</div><div class="pedal" id="pGas">Газ</div>
