@@ -337,7 +337,8 @@
   .pm-row { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
   .pm-row .lbl { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pm-row .pc { flex: none; width: 38px; text-align: right; font-weight: 800; font-size: 14px; }
-  .pm-side { flex: 1; padding: 11px 4px; font-size: 14px; border-radius: 10px; box-shadow: none; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pm-side { flex: 1; padding: 11px 4px; font-size: 14px; border-radius: 10px; box-shadow: none; min-width: 0; overflow: hidden; white-space: nowrap; display: flex; justify-content: center; gap: 5px; }
+  .pm-side span { overflow: hidden; text-overflow: ellipsis; } /* a long name gives way to the odds */
   .pm-row .lbl ~ .pm-side { flex: none; width: 78px; padding: 9px 2px; font-size: 12.5px; }
   .pm-side:active { box-shadow: none; }
   .pm-side.a { background: rgba(74,222,128,.2); color: #8ff0b4; } .pm-side.b { background: rgba(248,113,113,.2); color: #ffaaaa; }
@@ -468,7 +469,10 @@ function absorb(game, r) {
   if (game === "sl" && r.slots) state.sl = { ...(state.sl || {}), info: r.slots };
   if (game === "rl" && r.ok) state.rl = r;
   if (game === "cr" && r.crash !== undefined) absorbCrash(r);
-  if (game === "pm" && r.predict) state.pm = r.predict;
+  if (game === "pm" && r.predict) {
+    state.pm = r.predict;
+    if (r.predict.stale) { clearTimeout(pmAgain); pmAgain = setTimeout(() => { if (tab === "pm") refresh(); }, 5000); }
+  }
   if (r.jackpot !== undefined) jackpot = r.jackpot;
 }
 
@@ -1294,32 +1298,45 @@ setInterval(() => {
 // 🔮 Predictions: real events from Polymarket, bets in the game's ₴. The server takes the odds
 // from the live price at the moment of the bet; if they got worse, it asks again.
 // =====================================================================
-let pmView = "events", pmCat = "hot";
+let pmView = "events", pmCat = "soon";
 let pmPick = null;            // the open bet slip: { event, market, outcome }
 let pmStake = Number(sessionStorage.getItem("pmStake")) || 1000;
 let pmSell = null;            // id of the bet whose sale waits for a second tap
+let pmAgain = 0;               // timer: new events are on their way
 const pmOpen = new Set();     // events with all answers shown
 const pmIcon = (cat) => (state.pm?.cats.find((c) => c.id === cat)?.name ?? "🔮").split(" ")[0];
 
-function endsIn(ts) {
+const clock = (ts) => new Date(ts).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" });
+const pmDay = (ts) => {
+  const d = new Date(ts), days = Math.round((new Date(ts).setHours(0, 0, 0, 0) - new Date(serverNow()).setHours(0, 0, 0, 0)) / 86400000);
+  return days === 0 ? "сьогодні" : days === 1 ? "завтра" : d.toLocaleDateString("uk-UA", { day: "numeric", month: "long" });
+};
+
+/** When bets on an event stop, or what a bet is waiting for. Bets close a minute before the end. */
+function endsIn(ts, cat, isBet) {
   if (!ts) return "";
-  const h = (ts - serverNow()) / 3600000;
-  if (h <= 0) return "чекаємо на результат";
-  if (h < 48) return `ще ${Math.max(1, Math.round(h))} год`;
+  const left = ts - serverNow(), h = left / 3600000;
+  if (left <= 0) return cat === "sport" ? "матч почався, чекаємо на результат" : "чекаємо на результат";
+  if (isBet && h < 1) return `${cat === "sport" ? "початок" : "результат"} через ${mmss(left)}`;
+  if (cat === "sport") return h < 1 ? `ставки ще ${mmss(left - 60000)}` : `початок ${pmDay(ts)} о ${clock(ts)}`;
+  if (h < 1) return left > 60000 ? `ставки ще ${mmss(left - 60000)}` : "ставки закрито";
+  if (h < 48) return `ставки ще ${Math.max(1, Math.round(h))} год`;
   if (h < 24 * 45) return `ще ${Math.round(h / 24)} дн.`;
   return `до ${new Date(ts).toLocaleDateString("uk-UA", { day: "numeric", month: "long", ...(h > 24 * 300 && { year: "numeric" }) })}`;
 }
+const mmss = (ms) => { const t = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; };
+const endsHtml = (ts, cat, isBet = false) => `<small data-ends="${ts ?? ""}" data-cat="${esc(cat ?? "")}" ${isBet ? "data-bet" : ""}>${endsIn(ts, cat, isBet)}</small>`;
 
 function sideBtn(e, m, i, withName) {
   const s = m.sides[i];
   const on = pmPick && pmPick.market === m.id && pmPick.outcome === i ? " on" : "";
-  return `<button class="pm-side ${i ? "b" : "a"}${on}" data-pick="${esc(e.id)}:${esc(m.id)}:${i}">${withName ? `${esc(s.name)} ` : ""}${fx(s.odds)}</button>`;
+  return `<button class="pm-side ${i ? "b" : "a"}${on}" data-pick="${esc(e.id)}:${esc(m.id)}:${i}">${withName ? `<span>${esc(s.name)}</span> ` : ""}${fx(s.odds)}</button>`;
 }
 
 function eventHtml(e) {
   const one = e.markets.length === 1 && !e.markets[0].label;
   const pic = `<div class="pm-pic">${e.image ? `<img src="${esc(e.image)}" alt="" loading="lazy" data-ico="${pmIcon(e.cat)}">` : pmIcon(e.cat)}</div>`;
-  const top = (right) => `<div class="pm-top">${pic}<div class="pm-title">${esc(e.title)}<small>${endsIn(e.endsAt)}</small></div>${right}</div>`;
+  const top = (right) => `<div class="pm-top">${pic}<div class="pm-title">${esc(e.title)}${endsHtml(e.endsAt, e.cat)}</div>${right}</div>`;
   if (one) {
     const m = e.markets[0];
     return `<div class="pm-card">${top(`<div class="pm-pct">${m.sides[0].chance}%<small>${esc(m.sides[0].name)}</small></div>`)}
@@ -1334,11 +1351,11 @@ function eventHtml(e) {
 function betHtml(b) {
   if (b.status !== "open") {
     const net = b.payout - b.stake;
-    const word = { won: "✅ Зіграло", lost: "❌ Не зіграло", refunded: "↩️ Нічия, ставку повернуто", sold: "💰 Продано" }[b.status];
+    const word = { won: "✅ Зіграло", lost: "❌ Не зіграло", refunded: "↩️ Без переможця, ставку повернуто", sold: "💰 Продано" }[b.status];
     return `<div class="pm-card"><div class="pm-title">${esc(b.title)}<small>${esc(b.pick)} · ${fx(b.odds)}</small></div>
       <div class="pm-bet"><span>${word}</span><span class="${net > 0 ? "w" : net < 0 ? "l" : ""}">${net > 0 ? "+" : net < 0 ? "−" : ""}${fmt(Math.abs(net))} ₴</span></div></div>`;
   }
-  return `<div class="pm-card"><div class="pm-title">${esc(b.title)}<small>${endsIn(b.endsAt)}</small></div>
+  return `<div class="pm-card"><div class="pm-title">${esc(b.title)}${endsHtml(b.endsAt, b.cat, true)}</div>
     <div class="pm-bet"><span>Вибір: <b>${esc(b.pick)}</b></span><span>шанс зараз <b>${b.chance}%</b></span></div>
     <div class="pm-bet"><span>Ставка <b>${fmt(b.stake)} ₴</b> · ${fx(b.odds)}</span><span>виграш <b>${fmt(b.win)} ₴</b></span></div>
     ${b.sale ? `<button class="ghost pm-sell" data-sell="${b.id}" ${busy ? "disabled" : ""}>${pmSell === b.id ? `Точно продати за ${fmt(b.sale)} ₴?` : `Продати зараз за ${fmt(b.sale)} ₴`}</button>` : `<div class="pm-bet"><span>Ставка грає до результату</span></div>`}</div>`;
@@ -1353,9 +1370,13 @@ function renderPredict() {
   let html = `<div class="pm-seg">${views.map(([id, name]) => `<div class="${id === pmView ? "on" : ""}" data-pmview="${id}">${name}</div>`).join("")}</div>`;
   if (pmView === "events") {
     const cats = d.cats.filter((c) => d.events.some((e) => e.cat === c.id));
-    if (pmCat !== "hot" && !cats.some((c) => c.id === pmCat)) pmCat = "hot";
-    const list = pmCat === "hot" ? d.events.slice(0, 15) : d.events.filter((e) => e.cat === pmCat);
-    html += `<div class="pm-cats">${[{ id: "hot", name: "🔥 Гарячі" }, ...cats].map((c) => `<div class="${c.id === pmCat ? "on" : ""}" data-pmcat="${c.id}">${c.name}</div>`).join("")}</div>`;
+    if (pmCat !== "soon" && pmCat !== "hot" && !cats.some((c) => c.id === pmCat)) pmCat = "soon";
+    const byEnd = (a, b) => (a.endsAt ?? Infinity) - (b.endsAt ?? Infinity);
+    const list = pmCat === "soon" ? d.events.filter((e) => e.endsAt && e.endsAt < serverNow() + 24 * 3600000).sort(byEnd).slice(0, 30)
+      : pmCat === "hot" ? d.events.filter((e) => e.cat !== "fast").sort((a, b) => b.volume - a.volume).slice(0, 15)
+      : pmCat === "fast" || pmCat === "sport" ? d.events.filter((e) => e.cat === pmCat).sort(byEnd)
+      : d.events.filter((e) => e.cat === pmCat);
+    html += `<div class="pm-cats">${[{ id: "soon", name: "⏳ Скоро" }, { id: "hot", name: "🔥 Гарячі" }, ...cats].map((c) => `<div class="${c.id === pmCat ? "on" : ""}" data-pmcat="${c.id}">${c.name}</div>`).join("")}</div>`;
     html += list.length ? list.map(eventHtml).join("") : `<div class="empty">Подій зараз немає, зазирни трохи згодом</div>`;
     html += `<div class="pm-foot">Події, шанси й результати беремо з Polymarket. Ставки лише у віртуальних ₴.</div>`;
   } else if (pmView === "mine") {
@@ -1409,6 +1430,30 @@ async function predictBet() {
   if (r?.placed) { haptic("success"); pmPick = null; render(); }
   else if (r?.moved && pmPick) { pmPick.odds = r.moved; render(); }
 }
+
+// While the slip is open, its odds follow the live price, so the button never asks for old ones.
+let pmQuoting = false;
+setInterval(async () => {
+  const p = tab === "pm" && !document.hidden && !busy && !pmQuoting && pmView === "events" ? pickNow() : null;
+  if (!p) return;
+  const { market, outcome } = pmPick;
+  pmQuoting = true;
+  try {
+    const r = await call("pm", "quote", { event: p.e.id, market });
+    const m = pmPick?.market === market && pmPick.outcome === outcome ? pickNow()?.m : null;
+    if (r.quote && m && !busy) {
+      m.sides.forEach((s, i) => { s.odds = r.quote[i]; });
+      pmPick.odds = r.quote[outcome];
+      renderSlip();
+      $view.querySelectorAll(`[data-pick^="${CSS.escape(p.e.id)}:${CSS.escape(market)}:"]`).forEach((b, i) => { b.outerHTML = sideBtn(p.e, m, i, !m.label); });
+    }
+  } catch {} finally { pmQuoting = false; }
+}, 4000);
+// Countdowns under the titles.
+setInterval(() => {
+  if (tab !== "pm") return;
+  $view.querySelectorAll("[data-ends]").forEach((el) => { el.textContent = endsIn(Number(el.dataset.ends), el.dataset.cat, "bet" in el.dataset); });
+}, 1000);
 
 $view.addEventListener("click", (e) => {
   if (tab !== "pm" || !state.pm) return;
