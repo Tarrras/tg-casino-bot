@@ -3,8 +3,9 @@
 import { BRAKE, GAS, HAND, NITRO, RESET, speeds } from "./sim.js";
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-/** How much help: 0 none, 1 only braking before bends, 2 braking and steering. pace: how brave it is, lead: how much of the steering is its own. */
-export const LEVELS = [null, { pace: 1.02, lead: 0 }, { pace: 0.92, lead: 0.72 }];
+/** How much help: 0 none, 1 only braking before bends, 2 braking and a light hand on the wheel, 3 a firm hand.
+ *  pace: how brave it is, lead: how much of the steering is its own. */
+export const LEVELS = [null, { pace: 1.02, lead: 0 }, { pace: 1, lead: 0.45 }, { pace: 0.92, lead: 0.72 }];
 export function assist(race, steer, keys, level) {
   const L = LEVELS[level], c = race.cars[0], { road, hw } = race.w, n = road.n; if (!L || c.done || c.out || c.off > hw + 16 || keys & (RESET | HAND)) return [steer, keys];
   const v = c.vx * c.fx + c.vz * c.fz, at = c.at, ahead = c.fx * road.tx[at] + c.fz * road.tz[at]; if (v < 4 || ahead < 0.2) return [steer, keys]; if (c.hintFor !== level) { c.hint = speeds(race.w, c.spec, L.pace); c.hintFor = level; }
