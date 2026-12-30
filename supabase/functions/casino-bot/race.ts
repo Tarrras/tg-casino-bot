@@ -36,6 +36,7 @@ const fmt = (n: number) => n.toLocaleString("uk-UA");
 export function phaseOf(x: Race, now = Date.now()): Race["status"] {
   if (x.status === "done" || x.status === "cancelled") return x.status;
   const t = now - x.starts_at.getTime();
+  if (t >= 0 && !x.bets.length) return "cancelled"; // nobody bet: it never runs, even before the start is written down
   return t < 0 ? "betting" : t < r.RACE_MS ? "running" : "done";
 }
 

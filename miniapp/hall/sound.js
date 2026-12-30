@@ -3,8 +3,8 @@ let ctx = null, master, music, fx, on = true, noise;
 
 export function audio() { return ctx; }
 
-/** Call from a tap: phones only let sound start then. */
-export function unlock() {
+/** Call from a tap: phones only let sound start then. tune: "jazz" for the hall, "polka" for the races. */
+export function unlock(tune = "jazz") {
   if (ctx) { if (ctx.state !== "running") ctx.resume(); return ctx; }
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return null;
@@ -19,7 +19,7 @@ export function unlock() {
   noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const n = noise.getChannelData(0); for (let i = 0; i < n.length; i++) n[i] = Math.random() * 2 - 1;
   master.gain.value = on ? 1 : 0;
   if (ctx.state !== "running") ctx.resume();
-  band();
+  tune === "polka" ? polka() : band();
   return ctx;
 }
 export function setSound(v) { on = v; if (ctx) master.gain.setTargetAtTime(v ? 1 : 0, ctx.currentTime, 0.05); }
@@ -59,6 +59,13 @@ export function play(name, vol = 1) {
   else if (name === "door") { tone(784, t, 0.5, { vol: 0.12 * v }); tone(988, t + 0.14, 0.6, { vol: 0.12 * v }); }
   else if (name === "beer") { hiss(t, 0.5, { vol: 0.12 * v, freq: 1800 }); tone(1244, t + 0.45, 0.4, { vol: 0.12 * v }); }
   else if (name === "takeoff") { tone(90, t, 1.6, { vol: 0.2 * v, type: "sawtooth", to: 260, attack: 0.3 }); hiss(t, 1.6, { vol: 0.12 * v, freq: 700 }); }
+  else if (name === "hoof") { hiss(t, 0.07, { vol: 0.16 * v, freq: 170 + Math.random() * 120, q: 0.9 }); tone(74, t, 0.07, { vol: 0.12 * v, to: 46 }); }
+  else if (name === "oink") for (let i = 0; i < (Math.random() < 0.4 ? 1 : 2); i++) { const at = t + i * 0.19, f = 150 + Math.random() * 60; tone(f, at, 0.15, { vol: 0.13 * v, type: "sawtooth", to: f * 1.7, attack: 0.02 }); hiss(at, 0.15, { vol: 0.2 * v, freq: 850, q: 3 }); }
+  else if (name === "squeal") { tone(620, t, 0.42, { vol: 0.1 * v, type: "sawtooth", to: 1250, attack: 0.03 }); hiss(t, 0.35, { vol: 0.12 * v, freq: 2300, q: 4 }); }
+  else if (name === "hic") { tone(330, t, 0.08, { vol: 0.16 * v, type: "triangle", to: 720 }); }
+  else if (name === "beep") tone(660, t, 0.13, { vol: 0.16 * v, type: "square" });
+  else if (name === "horn") [392, 494, 587].forEach((f) => { tone(f, t, 0.75, { vol: 0.12 * v, type: "sawtooth", attack: 0.02 }); });
+  else if (name === "bell") for (let i = 0; i < 6; i++) { tone(1568, t + i * 0.13, 0.4, { vol: 0.09 * v }); tone(2349, t + i * 0.13, 0.25, { vol: 0.04 * v }); }
   else if (name === "gone") { hiss(t, 0.9, { vol: 0.35 * v, freq: 500, q: 0.4 }); tone(420, t, 0.8, { vol: 0.16 * v, type: "sawtooth", to: 60 }); }
 }
 
@@ -81,4 +88,32 @@ function band() {
     }
   };
   setInterval(loop, 200);
+}
+
+// ---- the races: a village polka, and a crowd that gets louder ----
+const POLKA = [[43, [59, 62, 67]], [43, [59, 62, 67]], [38, [57, 60, 66]], [43, [59, 62, 67]], [36, [60, 64, 67]], [43, [59, 62, 67]], [38, [57, 60, 66]], [43, [59, 62, 67]]]; // G G D7 G C G D7 G
+const TUNE = [74, 71, 74, 79, 78, 76, 74, 71, 72, 74, 72, 69, 71, 74, 67, null, 76, 79, 76, 72, 74, 79, 74, 71, 69, 72, 78, 76, 79, null, 79, null];
+function polka() {
+  const beat = 60 / 132; let n = 0, next = ctx.currentTime + 0.3;
+  setInterval(() => {
+    if (document.hidden) { next = Math.max(next, ctx.currentTime + 0.2); return; }
+    if (next < ctx.currentTime) next = ctx.currentTime + 0.1;
+    while (next < ctx.currentTime + 0.5) {
+      const [root, notes] = POLKA[Math.floor(n / 4) % 8], b = n % 4, at = next, m = TUNE[n % 32], verse = Math.floor(n / 32) % 4;
+      if (b % 2 === 0) tone(hz(root - (b ? 5 : 0)), at, beat * 0.8, { vol: 0.5, type: "triangle", out: music });
+      else { for (const k of notes) tone(hz(k), at, beat * 0.4, { vol: 0.07, type: "sawtooth", out: music, attack: 0.01 }); hiss(at, 0.06, { vol: 0.12, freq: 6500, out: music }); }
+      if (m && verse !== 3) for (const d of [1, 1.006]) tone(hz(m) * d, at, beat * 0.85, { vol: 0.085, type: "square", out: music, attack: 0.02 }); // two reeds slightly apart, like an accordion
+      n++; next += beat;
+    }
+  }, 200);
+}
+let roar = null;
+/** The crowd: 0 is a murmur, 1 is the finish. */
+export function crowd(level) {
+  if (!ctx) return;
+  if (!roar) {
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noise; s.loop = true; f.type = "bandpass"; f.frequency.value = 600; f.Q.value = 0.5; g.gain.value = 0;
+    s.connect(f).connect(g).connect(fx); s.start(); roar = { f, g };
+  }
+  const t = ctx.currentTime; roar.g.gain.setTargetAtTime(0.03 + level * 0.34, t, 0.5); roar.f.frequency.setTargetAtTime(480 + level * 700 + Math.random() * 90, t, 0.4);
 }

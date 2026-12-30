@@ -249,7 +249,7 @@ let bangT;
 function bang(title, sub = "") { const b = $("bang"); b.innerHTML = `<b>${esc(title)}</b>${sub ? `<span>${esc(sub)}</span>` : ""}`; b.classList.remove("on"); void b.offsetWidth; b.classList.add("on"); clearTimeout(bangT); bangT = setTimeout(() => b.classList.remove("on"), 3600); }
 function feed(html, cls = "") { const d = document.createElement("div"); d.className = cls; d.innerHTML = html; $("feed").prepend(d); while ($("feed").children.length > 3) $("feed").lastChild.remove(); setTimeout(() => d.classList.add("old"), 6500); setTimeout(() => d.remove(), 7200); }
 
-const GAME = { slots: "🎰", blackjack: "🃏", duel: "🎲", roulette: "🎡", poker: "♠️", crash: "✈️", predict: "🔮" };
+const GAME = { slots: "🎰", blackjack: "🃏", duel: "🎲", roulette: "🎡", poker: "♠️", race: "🐗", crash: "✈️", predict: "🔮" };
 /** A finished game somewhere in the group: at a machine here, in the 2D app or right in the chat. */
 async function onRound(p) {
   const own = p.id === me?.id;
@@ -281,7 +281,7 @@ async function pull(game) {
   const s = (pull.s ??= {}), k = (s[game] ??= { busy: false, again: false });
   if (k.busy) { k.again = true; return; }
   k.busy = true;
-  try { const r = await api(game); if (r.ok) ({ rl: gotRoulette, bj: gotBlackjack, cr: gotCrash })[game](r); } catch { /* the next ping tries again */ }
+  try { const r = await api(game); if (r.ok) ({ rl: gotRoulette, bj: gotBlackjack, cr: gotCrash, rc: gotRace })[game](r); } catch { /* the next ping tries again */ }
   await sleep(250); k.busy = false; if (k.again) { k.again = false; pull(game); }
 }
 async function gotRoulette(r) {
@@ -328,6 +328,14 @@ setInterval(() => { if (started && !document.hidden && grouped) { pull("rl"); pu
 // ---------------------------------------------------------------- stations: walk up, sit down, play
 const FRAMES = { rl: ["index.html", "rl", 0.5], bj: ["index.html", "bj", 0.27], cr: ["index.html", "cr", 0.5], pk: ["poker.html", "pk", 0.84] };
 let grouped = false;
+/** Boar races run on their own page; the hall only calls people there. */
+let raceSeen = null;
+function gotRace({ race: r }) {
+  if (!r || raceSeen === r.id) return; raceSeen = r.id;
+  const left = Math.round((r.startsAt - now()) / 1000);
+  if (r.status !== "betting" || left < 5) return;
+  feed(`🐗 ${r.kind === "evening" ? "Вечірній заїзд" : "Заїзд"} за ${left > 90 ? `${Math.round(left / 60)} хв` : `${left} с`}, ставки відкрито`, "up"); if (!focus && started) toast("🐗 На Кабанодромі приймають ставки! Вхід праворуч від великого екрана", 5000);
+}
 /** A free place at a station: the first player gets the middle, the next ones stand beside. */
 function standAt(s) {
   const [x, z, h] = s.stand;
@@ -343,7 +351,8 @@ function standAt(s) {
 function enter(s) {
   if (focus) return;
   if (s.game === "bar") return drink();
-  if (!grouped && FRAMES[s.game]) { toast("Ця гра йде на всю групу. Напиши /hall у групі й зайди звідти"); return; }
+  if (!grouped && (FRAMES[s.game] || s.game === "rc")) { toast("Ця гра йде на всю групу. Напиши /hall у групі й зайди звідти"); return; }
+  if (s.game === "rc") { haptic("hit"); room?.leave(); voice?.stop(); location.href = `race.html?from=hall${location.hash}`; return; }
   if (s.game === "sl" && [...people.values()].some((o) => o.info.at === s.id)) { toast("Цей автомат зайнятий, поруч є вільні"); return; }
   focus = s; path = pending = null; joy.x = joy.y = 0; near = null;
   player.place(...standAt(s)); player.speed = 0; sendMove();
@@ -605,6 +614,7 @@ async function start() {
     voice.onEnded = () => micUi(false);
     let told = 0; voice.onFail = (sid) => { if (performance.now() - told < 8000) return; told = performance.now(); toast(`${people.get(sid)?.a.name ?? "Хтось"} тебе не чує: мережа не пускає прямий зв'язок`); };
     for (const [g, topic] of Object.entries(r.topics ?? {})) room.watch(topic, () => pull(g));
+    pull("rc");
     // take a seat in the room already now: the curtain shows who is inside
     room.join({ id: me.id, name: me.name, av: r.hall.avatar, suit, hat: hatN, x: player.x, z: player.z, h: player.h, at: null, mic: false, beer: 0 });
   }

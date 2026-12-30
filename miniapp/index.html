@@ -24,6 +24,13 @@
     sessionStorage.setItem("hallRedirected", "1");
     location.replace("hall.html" + location.hash);
   }
+  // The same for the boar races (startapp=t…_rc).
+  window.__toRace = !window.__embed && /_rc$/.test(String(window.Telegram?.WebApp?.initDataUnsafe?.start_param ?? ""))
+    && !new URLSearchParams(location.search).has("menu") && !sessionStorage.getItem("raceRedirected");
+  if (window.__toRace) {
+    sessionStorage.setItem("raceRedirected", "1");
+    location.replace("race.html" + location.hash);
+  }
 </script>
 <style>
   :root {
@@ -554,6 +561,7 @@ function renderHead() {
       </div>
     </div>
     <div class="to-hall" data-hall><span class="ico">🏛</span><span><b>Зайти в 3D-зал</b><small>${group ? "Ходіть, грайте й говоріть разом наживо" : "Слоти, бар і весь зал у 3D"}</small></span><span class="go">→</span></div>
+    ${group ? `<div class="to-hall" data-race><span class="ico">🐗</span><span><b>Кабанодром</b><small>3D-перегони: став, кричи, вирощуй свого</small></span><span class="go">→</span></div>` : ""}
     <div class="tabs">${TABS.map((t) => `<div class="tab${t.id === tab ? " on" : ""}${!SOLO.has(t.id) && !group ? " off" : ""}" data-tab="${t.id}"><span class="ico">${t.ico}</span>${t.name}</div>`).join("")}</div>
     ${jackpot ? `<div class="jackpot" data-jp><span>💎 Джекпот групи</span><b>${fmt(jackpot.pool)} ₴</b><span>розіграш о ${new Date(jackpot.nextDrawAt).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" })}</span></div>` : ""}`;
 }
@@ -563,6 +571,7 @@ $head.addEventListener("click", async (e) => {
     toast(`1% кожної ставки в групі йде в банк. Щодня його отримує випадковий гравець, що грав з минулого розіграшу. Зараз у розіграші: ${jackpot.players}`);
     return;
   }
+  if (e.target.closest("[data-race]")) { haptic("tap"); location.href = "race.html" + location.hash; return; }
   if (e.target.closest("[data-hall]")) { haptic("tap"); location.href = "hall.html" + location.hash; return; }
   const w = e.target.closest("[data-wallet]");
   if (w) { await act("wallet", w.dataset.wallet); return; }
@@ -1517,7 +1526,7 @@ $panel.addEventListener("click", (e) => {
 });
 
 // ---- start ----
-if (window.__toPoker || window.__toHall) {
+if (window.__toPoker || window.__toHall || window.__toRace) {
   // leaving for poker.html or hall.html
 } else if (!tg || !tg.initData) {
   notice("🎰", "Це казино працює всередині Telegram.<br>Напиши <b>/bj</b>, <b>/roulette</b> або <b>/poker</b> у групі з ботом і натисни кнопку Mini App під грою.");

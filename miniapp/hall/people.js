@@ -35,7 +35,7 @@ const dark = () => mat("dark", { color: 0x18151c, roughness: 0.45 });
 const white = () => mat("white", { color: 0xfaf6ee, roughness: 0.7 });
 const gold = () => mat("gold", { color: 0xe9b657, metalness: 1, roughness: 0.25 });
 
-function hat(kind) {
+export function hat(kind) {
   const g = new THREE.Group();
   const add = (geometry, material, x = 0, y = 0, z = 0, rx = 0) => { const m = new THREE.Mesh(geometry, material); m.position.set(x, y, z); m.rotation.x = rx; g.add(m); return m; };
   if (kind === "top") { add(new THREE.CylinderGeometry(0.33, 0.33, 0.025, 28), dark()); add(new THREE.CylinderGeometry(0.21, 0.19, 0.3, 28), dark(), 0, 0.15); add(new THREE.CylinderGeometry(0.2, 0.196, 0.05, 28), mat("ruby", { color: 0xc2183c, roughness: 0.5 }), 0, 0.05); }
