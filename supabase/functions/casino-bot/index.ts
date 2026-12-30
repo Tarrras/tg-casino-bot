@@ -4,6 +4,7 @@ import { webhookSecret } from "./config.ts";
 import { miniApp } from "./miniapp.ts";
 import { pokerApp } from "./pokerapp.ts";
 import { drawDue } from "./jackpot.ts";
+import { avatarResponse, isAvatarPath } from "./hall.ts";
 
 const bot = createBot();
 const handleUpdate = webhookCallback(bot, "std/http", { secretToken: await webhookSecret() });
@@ -25,6 +26,7 @@ Deno.serve(async (req) => {
       });
     }
   }
+  if (req.method === "GET" && isAvatarPath(path)) return await avatarResponse(bot, path);
   // pg_cron (casino.jackpot_tick) calls this when a group's daily jackpot draw is due.
   // It takes no input and only runs draws whose time has come, so anyone may call it.
   if (path.endsWith("/jackpot-tick")) {

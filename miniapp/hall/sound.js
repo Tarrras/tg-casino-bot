@@ -1,0 +1,84 @@
+// All sounds are made on the spot with Web Audio: no files to load.
+let ctx = null, master, music, fx, on = true, noise;
+
+export function audio() { return ctx; }
+
+/** Call from a tap: phones only let sound start then. */
+export function unlock() {
+  if (ctx) { if (ctx.state !== "running") ctx.resume(); return ctx; }
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return null;
+  ctx = new AC();
+  master = ctx.createGain(); master.connect(ctx.destination);
+  music = ctx.createGain(); music.gain.value = 0.16;
+  fx = ctx.createGain(); fx.gain.value = 0.5;
+  const room = ctx.createConvolver(), len = ctx.sampleRate * 1.6, imp = ctx.createBuffer(2, len, ctx.sampleRate);
+  for (let c = 0; c < 2; c++) { const d = imp.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 3; }
+  room.buffer = imp; const wet = ctx.createGain(); wet.gain.value = 0.16;
+  music.connect(master); fx.connect(master); music.connect(room); fx.connect(room); room.connect(wet); wet.connect(master);
+  noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const n = noise.getChannelData(0); for (let i = 0; i < n.length; i++) n[i] = Math.random() * 2 - 1;
+  master.gain.value = on ? 1 : 0;
+  if (ctx.state !== "running") ctx.resume();
+  band();
+  return ctx;
+}
+export function setSound(v) { on = v; if (ctx) master.gain.setTargetAtTime(v ? 1 : 0, ctx.currentTime, 0.05); }
+export const soundOn = () => on;
+/** Quieter band while people talk. */
+export function duck(v) { if (ctx) music.gain.setTargetAtTime(v ? 0.05 : 0.16, ctx.currentTime, 0.3); }
+
+function tone(f, at, dur, { type = "sine", vol = 0.3, out = fx, to = null, attack = 0.005 } = {}) {
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, at); if (to) o.frequency.exponentialRampToValueAtTime(to, at + dur);
+  g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + attack); g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+  o.connect(g).connect(out); o.start(at); o.stop(at + dur + 0.02);
+}
+function hiss(at, dur, { vol = 0.2, freq = 5000, q = 0.8, type = "bandpass", out = fx } = {}) {
+  const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+  s.buffer = noise; s.loop = true; f.type = type; f.frequency.value = freq; f.Q.value = q;
+  g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+  s.connect(f).connect(g).connect(out); s.start(at, Math.random() * 0.8); s.stop(at + dur + 0.02);
+}
+
+/** play("coin"), optionally quieter when it happens across the room. */
+export function play(name, vol = 1) {
+  if (!ctx || !on || ctx.state !== "running" || vol < 0.03) return;
+  const t = ctx.currentTime + 0.01, v = vol;
+  if (name === "tap") tone(880, t, 0.06, { vol: 0.12 * v, type: "triangle" });
+  else if (name === "step") hiss(t, 0.06, { vol: 0.05 * v, freq: 420, q: 0.7 });
+  else if (name === "lever") { hiss(t, 0.12, { vol: 0.25 * v, freq: 900 }); tone(140, t + 0.05, 0.18, { vol: 0.3 * v, type: "square", to: 70 }); }
+  else if (name === "reel") { tone(320, t, 0.07, { vol: 0.35 * v, type: "square", to: 160 }); hiss(t, 0.05, { vol: 0.2 * v, freq: 2400 }); }
+  else if (name === "tick") hiss(t, 0.02, { vol: 0.12 * v, freq: 3800, q: 2 });
+  else if (name === "card") hiss(t, 0.12, { vol: 0.2 * v, freq: 3200, q: 0.6 });
+  else if (name === "chip") { tone(2100, t, 0.06, { vol: 0.12 * v }); tone(2900, t + 0.04, 0.07, { vol: 0.1 * v }); }
+  else if (name === "coin") for (let i = 0; i < 7; i++) { const at = t + i * 0.055 + Math.random() * 0.02; tone(1600 + Math.random() * 1500, at, 0.12, { vol: 0.09 * v }); }
+  else if (name === "win") [523, 659, 784, 1047].forEach((f, i) => { tone(f, t + i * 0.09, 0.35, { vol: 0.2 * v, type: "triangle" }); tone(f * 2, t + i * 0.09, 0.25, { vol: 0.06 * v }); });
+  else if (name === "jackpot") { for (let r = 0; r < 3; r++) [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f * 2 ** (r / 6), t + r * 0.5 + i * 0.08, 0.4, { vol: 0.18 * v, type: i % 2 ? "triangle" : "sawtooth" })); for (let i = 0; i < 40; i++) tone(1500 + Math.random() * 2000, t + i * 0.05, 0.12, { vol: 0.06 * v }); }
+  else if (name === "lose") { tone(330, t, 0.22, { vol: 0.14 * v, type: "triangle", to: 260 }); tone(247, t + 0.18, 0.35, { vol: 0.14 * v, type: "triangle", to: 170 }); }
+  else if (name === "pop") tone(420, t, 0.12, { vol: 0.2 * v, to: 900 });
+  else if (name === "door") { tone(784, t, 0.5, { vol: 0.12 * v }); tone(988, t + 0.14, 0.6, { vol: 0.12 * v }); }
+  else if (name === "beer") { hiss(t, 0.5, { vol: 0.12 * v, freq: 1800 }); tone(1244, t + 0.45, 0.4, { vol: 0.12 * v }); }
+  else if (name === "takeoff") { tone(90, t, 1.6, { vol: 0.2 * v, type: "sawtooth", to: 260, attack: 0.3 }); hiss(t, 1.6, { vol: 0.12 * v, freq: 700 }); }
+  else if (name === "gone") { hiss(t, 0.9, { vol: 0.35 * v, freq: 500, q: 0.4 }); tone(420, t, 0.8, { vol: 0.16 * v, type: "sawtooth", to: 60 }); }
+}
+
+// ---- a lounge trio that plays for ever: bass, soft keys, brushes ----
+const CHORDS = [[38, [60, 65, 69, 72]], [43, [59, 65, 69, 74]], [36, [59, 64, 67, 74]], [45, [61, 64, 67, 73]]]; // Dm7 G7 Cmaj7 A7
+const hz = (m) => 440 * 2 ** ((m - 69) / 12);
+function band() {
+  const beat = 60 / 92; let n = 0, next = ctx.currentTime + 0.3;
+  const loop = () => {
+    if (document.hidden) { next = Math.max(next, ctx.currentTime + 0.2); return; }
+    if (next < ctx.currentTime) next = ctx.currentTime + 0.1;
+    while (next < ctx.currentTime + 0.5) {
+      const bar = Math.floor(n / 4) % 4, b = n % 4, [root, notes] = CHORDS[bar], at = next;
+      const walk = [0, 4, 7, bar % 2 ? 11 : 9][b];
+      tone(hz(root + (b === 2 ? 7 : walk > 8 ? 9 : walk === 4 ? 3 + (bar === 2 ? 1 : 0) : walk)), at, beat * 0.95, { vol: 0.5, type: "triangle", out: music });
+      hiss(at, 0.09, { vol: 0.1, freq: 7500, out: music }); if (b % 2) { hiss(at, 0.16, { vol: 0.16, freq: 5200, out: music }); hiss(at + beat * 0.66, 0.07, { vol: 0.07, freq: 7500, out: music }); }
+      if (b === 0 || (b === 2 && Math.random() < 0.6)) for (const m of notes) tone(hz(m), at + (b ? beat * 0.66 : 0), beat * (b ? 1.1 : 1.9), { vol: 0.1, type: "sine", out: music, attack: 0.02 });
+      if (Math.random() < 0.42) { const m = notes[(Math.random() * 4) | 0] + 12; tone(hz(m), at + (Math.random() < 0.5 ? beat * 0.66 : 0), beat * 1.3, { vol: 0.13, type: "sine", out: music }); }
+      n++; next += beat;
+    }
+  };
+  setInterval(loop, 200);
+}

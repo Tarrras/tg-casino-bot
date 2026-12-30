@@ -169,7 +169,8 @@
 
 <script type="module">
 // ---- settings ----
-const API_URL = "https://ojadoyxeahepycpmjuvf.supabase.co/functions/v1/casino-bot/poker";
+const API_URL = window.__casinoApi ? `${window.__casinoApi}/poker` : "https://ojadoyxeahepycpmjuvf.supabase.co/functions/v1/casino-bot/poker";
+const embed = new URLSearchParams(location.search).has("embed"); // shown inside the 3D hall (hall.html)
 const SUPABASE_URL = "https://ojadoyxeahepycpmjuvf.supabase.co";
 // Publishable key: public by design, it only lets the page hear the table's "something changed" pings.
 const SUPABASE_KEY = "sb_publishable_J56z68XYw4Qn1nuivKO1Dw_zEb2zaEu";
@@ -398,7 +399,7 @@ function render() {
   const lastLog = t.log.slice(-2).map((l) => esc(l)).join(" · ");
 
   $app.innerHTML = `<div class="top">
-      <div class="title" style="gap:8px"><a class="back" href="#" data-menu>← Меню</a>♠️ Покер <small>холдем</small> <span class="live${liveOn ? " on" : ""}"></span></div>
+      <div class="title" style="gap:8px">${embed ? "" : `<a class="back" href="#" data-menu>← Меню</a>`}♠️ Покер <small>холдем</small> <span class="live${liveOn ? " on" : ""}"></span></div>
       <div class="balance">💰 ${balance}</div>
     </div>
     <div class="table">
@@ -553,9 +554,11 @@ $app.addEventListener("click", (e) => {
 if (!tg || !tg.initData) {
   notice("♠️", "Цей стіл працює всередині Telegram.<br>Напиши <b>/poker</b> у групі з ботом і натисни <b style='white-space:nowrap'>«♠️ Сісти за стіл»</b>.");
 } else {
-  tg.ready();
-  tg.expand();
-  try { tg.setHeaderColor("#0a1712"); tg.setBackgroundColor("#060e0b"); } catch {}
+  if (!embed) {
+    tg.ready();
+    tg.expand();
+    try { tg.setHeaderColor("#0a1712"); tg.setBackgroundColor("#060e0b"); } catch {}
+  }
   try { tg.disableVerticalSwipes?.(); } catch {}
   refresh();
 }

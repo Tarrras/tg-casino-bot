@@ -9,9 +9,10 @@ import { rouletteApi, slotsApi, walletAction, type Who } from "./appgames.ts";
 import { tableSync } from "./bot.ts";
 import { crashApi, crashSync } from "./crashgame.ts";
 import { jackpotStatus } from "./jackpot.ts";
+import { hallApi } from "./hall.ts";
 
 // HTTP API for the Mini App games. One endpoint: POST .../casino-bot/app
-// Body: { initData, game?, action?, bet?, kind?, amount?, auto?, count? }; game is bj (default), sl, rl, cr or wallet. Who the player is comes only from Telegram's signed initData;
+// Body: { initData, game?, action?, bet?, kind?, amount?, auto?, count? }; game is bj (default), sl, rl, cr, hl (3D hall) or wallet. Who the player is comes only from Telegram's signed initData;
 // which group comes from the signed startapp link. Every move goes through the same game code
 // as the chat buttons, so the rules, the shoe and the balances are the same.
 
@@ -104,6 +105,7 @@ export function miniApp(bot: Bot) {
   const slots = slotsApi(bot);
   const roulette = rouletteApi(bot);
   const crash = crashApi(bot, crashSync(bot));
+  const hall = hallApi();
 
   /** Opens a new table in the group from the Mini App and posts it to the chat as well. */
   async function newTable(chatId: number, me: bj.Actor, bet?: number): Promise<string | undefined> {
@@ -149,6 +151,7 @@ export function miniApp(bot: Bot) {
       const out = game === "sl" ? await slots(who, action, body.bet, body.count)
         : game === "rl" ? await roulette(who, action, body)
         : game === "cr" ? await crash(who, action, body)
+        : game === "hl" ? await hall(who, action)
         : game === "wallet" ? await walletAction(bot, who, action)
         : { status: 400, error: "bad game" };
       const { status, ...rest } = out;

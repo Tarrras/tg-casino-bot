@@ -14,6 +14,16 @@
     sessionStorage.setItem("pokerRedirected", "1");
     location.replace("poker.html" + location.search + location.hash);
   }
+  // The 3D hall (hall.html) opens this page in a sheet for one game (?embed=1&tab=rl), with the table drawn in 3D above it.
+  window.__embed = new URLSearchParams(location.search).get("embed") ? new URLSearchParams(location.search).get("tab") : null;
+  if (window.__embed) document.documentElement.classList.add("embed", "embed-" + window.__embed);
+  // Links to the hall (startapp=t…_hl) go there on the first load, so "back to the menu" still works.
+  window.__toHall = !window.__embed && /_hl$/.test(String(window.Telegram?.WebApp?.initDataUnsafe?.start_param ?? ""))
+    && !new URLSearchParams(location.search).has("menu") && !sessionStorage.getItem("hallRedirected");
+  if (window.__toHall) {
+    sessionStorage.setItem("hallRedirected", "1");
+    location.replace("hall.html" + location.hash);
+  }
 </script>
 <style>
   :root {
@@ -122,7 +132,7 @@
 
   /* bottom panel */
   .panel {
-    position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 12px calc(12px + var(--safe-bottom));
+    position: fixed; z-index: 3; left: 0; right: 0; bottom: 0; padding: 12px 12px calc(12px + var(--safe-bottom));
     background: linear-gradient(to top, rgba(3,22,14,.97) 70%, rgba(3,22,14,0));
   }
   .hint { text-align: center; font-size: 13px; color: var(--muted); margin-bottom: 10px; min-height: 18px; }
@@ -308,6 +318,22 @@
   button.cashout { background: linear-gradient(180deg, #7ef0b0, #22a35a 60%, #157a40); color: #062814; }
   button.done { background: rgba(74,222,128,.18); color: var(--win); box-shadow: inset 0 0 0 1px rgba(74,222,128,.5); }
   button.idle { background: rgba(255,255,255,.08); color: var(--muted); box-shadow: none; }
+  /* entrance to the 3D hall */
+  .to-hall {
+    display: flex; align-items: center; gap: 12px; margin: 10px 0 2px; padding: 11px 14px; border-radius: 14px; cursor: pointer;
+    color: #2b1f05; background: linear-gradient(100deg, #ffe0a0, var(--gold) 55%, #c98a35); box-shadow: 0 3px 0 #7d6025, 0 8px 18px rgba(0,0,0,.3);
+  }
+  .to-hall:active { transform: translateY(2px); box-shadow: 0 1px 0 #7d6025; }
+  .to-hall .ico { font-size: 26px; } .to-hall b { display: block; font-size: 16px; } .to-hall small { font-size: 12px; opacity: .85; }
+  .to-hall .go { margin-left: auto; font-size: 22px; font-weight: 800; }
+  /* one game inside the hall's sheet */
+  .embed, .embed body { background: transparent; } /* the sheet of the hall is behind */
+  .embed #app { padding-top: 4px; }
+  .embed #toast { top: 0; min-width: 78%; background: #1d1117; }
+  .embed #head, .embed-rl .wheel-wrap, .embed-cr .cr-stage, .embed-cr .cr-hist, .embed-cr .cr-fair, .embed-bj #view { display: none; }
+  .embed-bj #app { padding: 0; min-height: 0; }
+  .embed .panel { background: linear-gradient(to top, #150a0f 82%, rgba(21,10,15,0)); }
+  .embed-cr #app { padding-bottom: 230px; }
   .section { margin-top: 14px; font-size: 11px; text-transform: uppercase; letter-spacing: 2px; color: var(--muted); }
 </style>
 </head>
@@ -318,7 +344,7 @@
 
 <script type="module">
 // ---- settings ----
-const API_URL = "https://ojadoyxeahepycpmjuvf.supabase.co/functions/v1/casino-bot/app";
+const API_URL = window.__casinoApi ? `${window.__casinoApi}/app` : "https://ojadoyxeahepycpmjuvf.supabase.co/functions/v1/casino-bot/app";
 const SUPABASE_URL = "https://ojadoyxeahepycpmjuvf.supabase.co";
 // Publishable key: public by design, it only lets the page listen to "something changed" pings.
 const SUPABASE_KEY = "sb_publishable_J56z68XYw4Qn1nuivKO1Dw_zEb2zaEu";
@@ -345,7 +371,7 @@ const TABS = [
 const startParam = String(tg?.initDataUnsafe?.start_param ?? "");
 const linkGame = (/_(bj|sl|rl|cr)$/.exec(startParam) || [])[1];
 const hasGroupLink = /^[tp]-?\d/.test(startParam);
-let tab = sessionStorage.getItem("tab") || linkGame || (hasGroupLink ? "bj" : "sl");
+let tab = window.__embed || sessionStorage.getItem("tab") || linkGame || (hasGroupLink ? "bj" : "sl");
 if (!TABS.some((t) => t.id === tab && t.id !== "pk")) tab = "bj";
 
 let me = null;            // { id, name, balance, freeSpins, canDeposit }
@@ -486,6 +512,7 @@ function renderHead() {
         <div class="balance">💰 ${balance}</div>
       </div>
     </div>
+    <div class="to-hall" data-hall><span class="ico">🏛</span><span><b>Зайти в 3D-зал</b><small>${group ? "Ходіть, грайте й говоріть разом наживо" : "Слоти, бар і весь зал у 3D"}</small></span><span class="go">→</span></div>
     <div class="tabs">${TABS.map((t) => `<div class="tab${t.id === tab ? " on" : ""}${t.id !== "sl" && !group ? " off" : ""}" data-tab="${t.id}"><span class="ico">${t.ico}</span>${t.name}</div>`).join("")}</div>
     ${jackpot ? `<div class="jackpot" data-jp><span>💎 Джекпот групи</span><b>${fmt(jackpot.pool)} ₴</b><span>розіграш о ${new Date(jackpot.nextDrawAt).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" })}</span></div>` : ""}`;
 }
@@ -495,6 +522,7 @@ $head.addEventListener("click", async (e) => {
     toast(`1% кожної ставки в групі йде в банк. Щодня його отримує випадковий гравець, що грав з минулого розіграшу. Зараз у розіграші: ${jackpot.players}`);
     return;
   }
+  if (e.target.closest("[data-hall]")) { haptic("tap"); location.href = "hall.html" + location.hash; return; }
   const w = e.target.closest("[data-wallet]");
   if (w) { await act("wallet", w.dataset.wallet); return; }
   const t = e.target.closest("[data-tab]");
@@ -633,7 +661,7 @@ function renderBjPanel() {
   let hint = "", rows = "";
   const mine = t?.seats.find((s) => s.id === me.id);
   const noMoney = me.balance == null || me.balance < (data.betOptions?.[0] ?? 500);
-  const broke = "Замало грошей: тисни <b>🎁</b> або <b>💸</b> угорі";
+  const broke = window.__embed ? "Замало грошей: тисни на свій баланс угорі" : "Замало грошей: тисни <b>🎁</b> або <b>💸</b> угорі";
 
   if (!t || t.status === "finished") {
     hint = noMoney ? broke : "Нова роздача: обери ставку";
@@ -1262,14 +1290,16 @@ $panel.addEventListener("click", (e) => {
 });
 
 // ---- start ----
-if (window.__toPoker) {
-  // leaving for poker.html
+if (window.__toPoker || window.__toHall) {
+  // leaving for poker.html or hall.html
 } else if (!tg || !tg.initData) {
   notice("🎰", "Це казино працює всередині Telegram.<br>Напиши <b>/bj</b>, <b>/roulette</b> або <b>/poker</b> у групі з ботом і натисни кнопку Mini App під грою.");
 } else {
-  tg.ready();
-  tg.expand();
-  try { tg.setHeaderColor("#0d5a3a"); tg.setBackgroundColor("#073824"); } catch {}
+  if (!window.__embed) {
+    tg.ready();
+    tg.expand();
+    try { tg.setHeaderColor("#0d5a3a"); tg.setBackgroundColor("#073824"); } catch {}
+  }
   try { tg.disableVerticalSwipes?.(); } catch {}
   (async () => {
     // Who am I and is there a group: one cheap call, then the chosen game.
