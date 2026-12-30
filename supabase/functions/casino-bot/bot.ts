@@ -15,6 +15,9 @@ import { crashSync } from "./crashgame.ts";
 import { sendWinVideo } from "./winvideo.ts";
 import { postHall } from "./hall.ts";
 import { postPredict } from "./predictgame.ts";
+import { chatBet, raceSync } from "./racegame.ts";
+import { BET_MAX as RACE_MAX, BET_MIN as RACE_MIN, EVENING, parseRaceBet } from "./racerules.ts";
+import { latestRace, placeBet as placeRaceBet } from "./race.ts";
 import { jackpotStatus, renderJackpot, JACKPOT_RATE, DRAW_TIME } from "./jackpot.ts";
 
 const fmt = (n: string | number) => Number(n).toLocaleString("uk-UA");
@@ -165,6 +168,7 @@ const HELP =
   `/poker — покерний стіл (техаський холдем, у Mini App)\n` +
   `/roulette — рулетка на всю групу (раунд ${rl.ROUND_SEC} с)\n` +
   `/litak — ✈️ Літачок на всю групу: множник росте, забери, поки літачок у небі (/litak 1000 2 — ставка з авто-виведенням на ×2)\n` +
+  `/race — 🐗 перегони кабанів: ставки, 3D-трансляція, свій кабан. Великий заїзд щодня о ${EVENING}\n` +
   `/prognoz — 🔮 прогнози: став на справжні події (політика, крипта) за коефіцієнтами з Polymarket\n` +
   `/jackpot — 💎 джекпот групи: ${JACKPOT_RATE * 100}% кожної ставки в банк, щодня о ${DRAW_TIME} його отримує випадковий гравець\n` +
   `/duel 5000 — дуель на кубиках (відповіддю на повідомлення суперника або відкритий виклик)\n` +
@@ -180,6 +184,7 @@ export function createBot() {
   const sync = tableSync(bot);
   const roulette = rouletteSync(bot);
   const crash = crashSync(bot);
+  const races = raceSync(bot);
 
   // A late or duplicate button answer must never abort the game logic that follows it.
   bot.api.config.use(async (prev, method, payload, signal) => {
@@ -481,6 +486,43 @@ export function createBot() {
       const rp = res.round.message_id ? { reply_parameters: { message_id: res.round.message_id, allow_sending_without_reply: true } } : {};
       await ctx.reply("Рейс уже набирає пасажирів 👆", rp);
     }
+  });
+
+  // ---------- 🐗 boar races ----------
+  async function openRace(ctx: Context) {
+    const res = await races.open(ctx.chat!.id, ctx.from!.id, ctx.message?.message_id);
+    if (res.kind === "exists") {
+      const rp = res.race.message_id ? { reply_parameters: { message_id: res.race.message_id, allow_sending_without_reply: true } } : {};
+      await ctx.reply(res.race.status === "running" ? "Кабани вже біжать 👆" : "Заїзд уже оголошено 👆 Став!", rp);
+    }
+    return res.race;
+  }
+  bot.command(["race", "kabany", "perehony"], async (ctx) => {
+    if (ctx.chat.type === "private") return ctx.reply("Кабани бігають у групі: додай мене в групу й напиши там /race 🙂");
+    const text = String(ctx.match ?? "").trim();
+    if (!text) return void await openRace(ctx);
+    const bet = parseRaceBet(text);
+    if (!bet || bet.amount < RACE_MIN || bet.amount > RACE_MAX) {
+      return ctx.reply(`Ставка від ${RACE_MIN} до ${uah(RACE_MAX)} і номер кабана. Наприклад: /race 1000 3 або /race 1000 3 топ`);
+    }
+    const race = await latestRace(ctx.chat.id);
+    if (!race || race.status !== "betting") {
+      return ctx.reply("Зараз немає заїзду зі ставками. Оголоси новий: /race");
+    }
+    const r = await placeRaceBet(race.id, actor(ctx), bet.lane, bet.kind, bet.amount, ctx.chat.id);
+    await ctx.reply(`🐗 ${nameOf(ctx)}: ${esc(r.alert)}`, { parse_mode: "HTML" });
+    if (r.race) await races.refresh(r.race);
+  });
+
+  bot.callbackQuery(/^rc:bet:(\d+):([0-5])$/, async (ctx) => {
+    const r = await chatBet(Number(ctx.match[1]), ctx.chat!.id, actor(ctx), Number(ctx.match[2]));
+    await ctx.answerCallbackQuery({ text: r.alert });
+    if (r.race) await races.refresh(r.race);
+  });
+
+  bot.callbackQuery("rc:new", async (ctx) => {
+    await ctx.answerCallbackQuery();
+    await openRace(ctx);
   });
 
   // ---------- daily group jackpot ----------

@@ -3,7 +3,7 @@ import { config } from "./config.ts";
 // A Mini App link carries the group's chat id in `startapp`, plus a short signature so nobody can
 // make a working link to a group's table without having seen it in that group.
 // Format: t<chatId>_<16 hex>[_<game>], e.g. t-1001234567890_0a1b2c3d4e5f6a7b_rl (allowed chars: A-Za-z0-9_-).
-// The optional game suffix (bj, sl, rl, cr, pm, hl) only picks the screen the Mini App opens on, so it is not signed.
+// The optional game suffix (bj, sl, rl, cr, pm, hl, rc) only picks the screen the Mini App opens on, so it is not signed.
 
 async function hmacHex(key: string, msg: string): Promise<string> {
   const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(key), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);

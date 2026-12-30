@@ -11,9 +11,10 @@ import { crashApi, crashSync } from "./crashgame.ts";
 import { jackpotStatus } from "./jackpot.ts";
 import { hallApi } from "./hall.ts";
 import { predictApi } from "./predictgame.ts";
+import { raceApi, raceSync } from "./racegame.ts";
 
 // HTTP API for the Mini App games. One endpoint: POST .../casino-bot/app
-// Body: { initData, game?, action?, bet?, kind?, amount?, auto?, count? }; game is bj (default), sl, rl, cr, pm (predictions), hl (3D hall) or wallet. Who the player is comes only from Telegram's signed initData;
+// Body: { initData, game?, action?, bet?, kind?, amount?, auto?, count? }; game is bj (default), sl, rl, cr, pm (predictions), hl (3D hall), rc (boar races) or wallet. Who the player is comes only from Telegram's signed initData;
 // which group comes from the signed startapp link. Every move goes through the same game code
 // as the chat buttons, so the rules, the shoe and the balances are the same.
 
@@ -108,6 +109,7 @@ export function miniApp(bot: Bot) {
   const crash = crashApi(bot, crashSync(bot));
   const hall = hallApi();
   const predict = predictApi(bot);
+  const race = raceApi(raceSync(bot));
 
   /** Opens a new table in the group from the Mini App and posts it to the chat as well. */
   async function newTable(chatId: number, me: bj.Actor, bet?: number): Promise<string | undefined> {
@@ -138,7 +140,7 @@ export function miniApp(bot: Bot) {
     const meOf = async () => ({ id: auth.user.id, name: auth.user.first_name, ...(await profileOf(auth.user.id)) });
     const common = {
       group: group !== null,
-      topics: group === null ? null : { bj: `casino-bj-${group}`, rl: `casino-rl-${group}`, cr: `casino-cr-${group}` },
+      topics: group === null ? null : { bj: `casino-bj-${group}`, rl: `casino-rl-${group}`, cr: `casino-cr-${group}`, rc: `casino-rc-${group}` },
       // The group's daily jackpot, shown above the games.
       jackpot: group === null ? null : await jackpotStatus(group).catch(() => null),
     };
@@ -154,6 +156,7 @@ export function miniApp(bot: Bot) {
         : game === "rl" ? await roulette(who, action, body)
         : game === "cr" ? await crash(who, action, body)
         : game === "pm" ? await predict(who, action, body)
+        : game === "rc" ? await race(who, action, body)
         : game === "hl" ? await hall(who, action)
         : game === "wallet" ? await walletAction(bot, who, action)
         : { status: 400, error: "bad game" };
