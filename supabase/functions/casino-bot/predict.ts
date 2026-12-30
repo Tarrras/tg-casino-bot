@@ -6,17 +6,19 @@ import * as r from "./predictrules.ts";
 // 🔮 Прогнози: the event list, bets and results. Polymarket is only read (public Gamma API, no key
 // or account); every stake and win is the game's virtual ₴ and stays in casino.players.
 
-const GAMMA = "https://gamma-api.polymarket.com";
+const GAMMA = "https://gamma-api.polymarket.com"; // events and results; its answers may be 5 minutes old
+const CLOB = "https://clob.polymarket.com"; // the order book: what a chance costs this second
 const PER_CATEGORY = 12;
+const PER_SERIES = 2;
 const FRESH_MS = 2 * 60_000;
 
-async function gamma<T>(path: string, query: [string, string][]): Promise<T> {
-  const res = await fetch(`${GAMMA}${path}?${new URLSearchParams(query)}`, {
+async function get<T>(url: string, query: [string, string][]): Promise<T> {
+  const res = await fetch(`${url}?${new URLSearchParams(query)}`, {
     headers: { accept: "application/json" }, signal: AbortSignal.timeout(8000),
   });
   if (!res.ok) {
     await res.body?.cancel();
-    throw new Error(`gamma ${path}: HTTP ${res.status}`);
+    throw new Error(`${url}: HTTP ${res.status}`);
   }
   return await res.json();
 }
@@ -26,7 +28,7 @@ async function marketsById(ids: string[]): Promise<Map<string, r.GammaMarket>> {
   const out = new Map<string, r.GammaMarket>();
   for (let i = 0; i < ids.length; i += 50) {
     const part = ids.slice(i, i + 50);
-    const rows = await gamma<r.GammaMarket[]>("/markets", [
+    const rows = await get<r.GammaMarket[]>(`${GAMMA}/markets`, [
       ...part.map((id): [string, string] => ["id", id]), ["closed", "any"], ["limit", String(part.length)],
     ]);
     for (const m of rows) out.set(String(m.id), m);
@@ -51,11 +53,11 @@ export function listEvents(): Promise<StoredEvent[]> {
 
 async function pullEvents() {
   const answers = await Promise.allSettled(r.CATEGORIES.map((c) =>
-    gamma<r.GammaEvent[]>("/events", [
-      ["closed", "false"], ["active", "true"], ["tag_slug", c.tag], ["order", "volume24hr"], ["ascending", "false"], ["limit", "60"],
+    get<{ events: r.GammaEvent[] }>(`${GAMMA}/events/keyset`, [
+      ["closed", "false"], ["locale", "uk"], ["tag_slug", c.tag], ["order", "volume24hr"], ["ascending", "false"], ["limit", "50"],
     ])
   ));
-  const seen = new Set<string>(), failed: string[] = [];
+  const seen = new Set<string>(), series = new Map<string, number>(), failed: string[] = [];
   answers.forEach((a, i) => { if (a.status === "rejected") failed.push(r.CATEGORIES[i].id); });
   if (failed.length === r.CATEGORIES.length) throw (answers[0] as PromiseRejectedResult).reason;
 
@@ -63,11 +65,13 @@ async function pullEvents() {
   answers.forEach((a, i) => {
     if (a.status === "rejected") return;
     let n = 0;
-    for (const e of a.value) {
+    for (const e of a.value.events) {
       if (n >= PER_CATEGORY) break;
       if (seen.has(String(e.id))) continue;
       const row = r.toEvent(e, r.CATEGORIES[i].id);
-      if (!row) continue;
+      const key = r.seriesOf(e.slug ?? ""), same = series.get(key) ?? 0;
+      if (!row || same >= PER_SERIES) continue;
+      series.set(key, same + 1);
       seen.add(row.id);
       rows.push(row);
       n++;
@@ -78,10 +82,10 @@ async function pullEvents() {
     await tx`update casino.predict_events set listed = false where listed and not (category = any(${failed}))`;
     for (const e of rows) {
       await tx`
-        insert into casino.predict_events (id, slug, category, title, image, ends_at, volume_24h, markets)
-        values (${e.id}, ${e.slug}, ${e.category}, ${e.title}, ${e.image}, ${e.endsAt === null ? null : new Date(e.endsAt)},
+        insert into casino.predict_events (id, slug, category, title, title_uk, image, ends_at, volume_24h, markets)
+        values (${e.id}, ${e.slug}, ${e.category}, ${e.title}, ${e.titleUk}, ${e.image}, ${e.endsAt === null ? null : new Date(e.endsAt)},
                 ${e.volume24h}, ${sql.json(e.markets as never)})
-        on conflict (id) do update set slug = excluded.slug, category = excluded.category, title = excluded.title,
+        on conflict (id) do update set slug = excluded.slug, category = excluded.category, title = excluded.title, title_uk = excluded.title_uk,
           image = excluded.image, ends_at = excluded.ends_at, volume_24h = excluded.volume_24h,
           markets = excluded.markets, listed = true, synced_at = now()`;
     }
@@ -135,9 +139,19 @@ export type Placed =
 const DOWN = "Polymarket зараз не відповідає, спробуй за хвилину";
 const CLOSED = "На це вже не можна поставити";
 
-/** The market as it is this second; prices in our list may be a couple of minutes old. */
+/**
+ * The market with its prices of this second, from the order book. The prices in our list are up to
+ * a few minutes old, and betting on those would let anyone who watches the news beat the casino.
+ */
 async function liveMarket(id: string): Promise<r.GammaMarket | null> {
-  return (await marketsById([id])).get(id) ?? null;
+  const m = (await marketsById([id])).get(id);
+  const tokens = r.pair(m?.clobTokenIds);
+  if (!m || !tokens || !r.isTrading(m)) return m ?? null;
+  const mid = await get<Record<string, string>>(`${CLOB}/midpoints`, [["token_ids", tokens.join(",")]]);
+  const first = Number(mid[tokens[0]]);
+  // No price in the book: trading there has stopped, so it stops here too.
+  if (!(first > 0 && first < 1)) return { ...m, acceptingOrders: false };
+  return { ...m, outcomePrices: JSON.stringify([String(first), String(Number((1 - first).toFixed(6)))]) };
 }
 
 async function rememberPrices(eventId: string, marketId: string, prices: [number, number]) {
@@ -160,7 +174,7 @@ export async function placeBet(
     return { kind: "no", alert: DOWN };
   }
   const prices = live && r.pricesOf(live);
-  if (!live || !prices || !r.isTrading(live) || r.isTooLate(r.endOf(live) ?? e.ends_at?.getTime() ?? null) || !prices.every(r.isBettable)) {
+  if (!live || !prices || !r.isTrading(live) || !r.isTight(live) || r.isTooLate(r.endOf(live) ?? e.ends_at?.getTime() ?? null) || !prices.every(r.isBettable)) {
     return { kind: "no", alert: CLOSED };
   }
   const price = prices[p.outcome], odds = r.oddsOf(price);

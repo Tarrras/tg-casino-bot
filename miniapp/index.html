@@ -1307,7 +1307,7 @@ function endsIn(ts) {
   if (h <= 0) return "чекаємо на результат";
   if (h < 48) return `ще ${Math.max(1, Math.round(h))} год`;
   if (h < 24 * 45) return `ще ${Math.round(h / 24)} дн.`;
-  return `до ${new Date(ts).toLocaleDateString("uk-UA", { day: "numeric", month: "long" })}`;
+  return `до ${new Date(ts).toLocaleDateString("uk-UA", { day: "numeric", month: "long", ...(h > 24 * 300 && { year: "numeric" }) })}`;
 }
 
 function sideBtn(e, m, i, withName) {
@@ -1378,7 +1378,8 @@ function renderPredict() {
 function pickNow() {
   const e = pmPick && state.pm?.events.find((x) => x.id === pmPick.event);
   const m = e?.markets.find((x) => x.id === pmPick.market);
-  return m ? { e, m, s: m.sides[pmPick.outcome] } : null;
+  // After "the odds changed" the slip keeps the new odds, even if the list is refreshed with older ones.
+  return m ? { e, m, s: { ...m.sides[pmPick.outcome], ...(pmPick.odds && { odds: pmPick.odds }) } } : null;
 }
 
 function renderSlip() {
@@ -1406,6 +1407,7 @@ async function predictBet() {
   if (!p) return;
   const r = await act("pm", "bet", { event: p.e.id, market: p.m.id, outcome: pmPick.outcome, amount: pmStake, odds: p.s.odds });
   if (r?.placed) { haptic("success"); pmPick = null; render(); }
+  else if (r?.moved && pmPick) { pmPick.odds = r.moved; render(); }
 }
 
 $view.addEventListener("click", (e) => {
