@@ -1,3 +1,4 @@
+// deno test --no-lock predict_test.ts
 // 🔮 Прогнози: the rules, without a database or network, so they are easy to test.
 // Events, chances and results come from Polymarket's public Gamma API; the money is the game's ₴.
 

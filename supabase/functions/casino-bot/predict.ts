@@ -12,13 +12,17 @@ const PER_CATEGORY = 12;
 const PER_SERIES = 2;
 const FRESH_MS = 2 * 60_000;
 
-async function get<T>(url: string, query: [string, string][]): Promise<T> {
-  const res = await fetch(`${url}?${new URLSearchParams(query)}`, {
-    headers: { accept: "application/json" }, signal: AbortSignal.timeout(8000),
+const get = <T>(url: string, query: [string, string][]) => ask<T>(`${url}?${new URLSearchParams(query)}`);
+
+async function ask<T>(url: string, body?: unknown): Promise<T> {
+  const res = await fetch(url, {
+    headers: { accept: "application/json", ...(body !== undefined && { "content-type": "application/json" }) },
+    ...(body !== undefined && { method: "POST", body: JSON.stringify(body) }),
+    signal: AbortSignal.timeout(8000),
   });
   if (!res.ok) {
     await res.body?.cancel();
-    throw new Error(`${url}: HTTP ${res.status}`);
+    throw new Error(`${url.split("?")[0]}: HTTP ${res.status}`);
   }
   return await res.json();
 }
@@ -147,7 +151,7 @@ async function liveMarket(id: string): Promise<r.GammaMarket | null> {
   const m = (await marketsById([id])).get(id);
   const tokens = r.pair(m?.clobTokenIds);
   if (!m || !tokens || !r.isTrading(m)) return m ?? null;
-  const mid = await get<Record<string, string>>(`${CLOB}/midpoints`, [["token_ids", tokens.join(",")]]);
+  const mid = await ask<Record<string, string>>(`${CLOB}/midpoints`, tokens.map((token_id) => ({ token_id })));
   const first = Number(mid[tokens[0]]);
   // No price in the book: trading there has stopped, so it stops here too.
   if (!(first > 0 && first < 1)) return { ...m, acceptingOrders: false };
