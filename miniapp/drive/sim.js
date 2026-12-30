@@ -108,8 +108,8 @@ export class Race {
     const lap = Math.floor(c.prog / n); if (lap > c.lap && go) { c.lap = lap; this.emit({ t: "lap", car: c.id, lap }); if (lap >= this.laps && !c.done) { c.done = this.tick - COUNTDOWN + 1; this.result.push(c.id); this.emit({ t: "finish", car: c.id, place: this.result.length }); } }
     c.speed = Math.sqrt(c.vx * c.vx + c.vy * c.vy + c.vz * c.vz);
     if (!go || c.out) return;
-    const lost = c.off > 130 || (c.uy < 0.35 && c.speed < 4) || (c.speed < 1.6 && (c.ai || c.keys & (GAS | BRAKE)));
-    c.stuck = lost ? c.stuck + 1 : Math.max(0, c.stuck - 3); if (c.stuck > (c.off > 130 ? 30 : c.ai ? 110 : 170) && !c.wrecked) this.respawn(c);
+    const lost = c.off > 70 || (c.uy < 0.35 && c.speed < 4) || (c.speed < 1.6 && (c.ai || c.keys & (GAS | BRAKE)));
+    c.stuck = lost ? c.stuck + 1 : Math.max(0, c.stuck - 3); if (c.stuck > (c.off > 70 ? 45 : c.ai ? 110 : 170) && !c.wrecked) this.respawn(c);
   }
   respawn(c) {
     const { road } = this.w, n = road.n, j = (c.at + 2) % n; ground(this.w, road.xs[j], road.zs[j], g0); const sp = c.done ? 5 : 11;
@@ -261,7 +261,10 @@ function drive(race, c, go) {
   const v = c.speed0, drag = -s.drag * v; fx += drag * c.vx; fy += drag * c.vy * 0.5; fz += drag * c.vz; if (touching) { const d = s.down * v * v; fx -= c.ux * d; fy -= c.uy * d; fz -= c.uz * d; }
   if (c.burn) { const f = s.nitroF * (touching ? 1 : 0.45); fx += c.fx * f; fy += c.fy * f; fz += c.fz * f; }
   // Help for thumbs: the car turns about as fast as the front wheels ask, unless the handbrake is on.
-  if (touching > 2 && sp > 5) { const lim = (mu * G) / sp, ask = clamp((vf * (cs > 0.1 ? sn / cs : 0)) / s.base, -lim, lim), e = (ask - c.wy) * s.esp * (hand ? 0.12 : 1); ty += (e * m * 1.4) ; }
+  if (touching > 2 && sp > 5) {
+    const lim = (mu * G) / sp, ask = clamp((vf * (cs > 0.1 ? sn / cs : 0)) / s.base, -lim, lim), slip = vf > 0 ? datan(vl / vf) : 0, over = slip > 0.14 ? slip - 0.14 : slip < -0.14 ? slip + 0.14 : 0; // sliding: turn the nose to where the car is going
+    ty += (ask + clamp(over * 3.4, -1.1, 1.1) - c.wy) * s.esp * (hand ? 0.12 : 1) * m * 1.8;
+  }
   if (touching < 2) { // in the air the player can turn a little, and the car tries to land on its wheels
     c.air += DT; const lv = c.uy > 0 ? 1 : 0.4; tx += c.uz * -m * 1.6 * lv; tz += c.ux * m * 1.6 * lv; ty += (c.inSteer ?? 0) * m * 0.7;
   } else { if (c.air > 0.7) { race.emit({ t: "land", car: c.id, air: c.air }); c.nitro = Math.min(1, c.nitro + c.air * 0.07 * s.nitroGain); } c.air = 0; }
@@ -299,7 +302,8 @@ function racingLine(w) {
   const k = new Float64Array(n); for (let i = 0; i < n; i++) { const g = 5, a = (i + n - g) % n, b = (i + g) % n, ax = X[i] - X[a], az = Z[i] - Z[a], bx = X[b] - X[i], bz = Z[b] - Z[i], la = hyp(ax, az), lb = hyp(bx, bz); k[i] = Math.abs((az * bx - ax * bz) / (la * lb * 0.5 * (la + lb))); }
   road.line = o; road.lineK = k;
 }
-function speeds(w, spec, skill) {
+/** How fast each point of the road can be taken. */
+export function speeds(w, spec, skill) {
   const { road } = w, n = road.n, v = new Float64Array(n), a = spec.grip * w.bio.grip * G * 0.86 * skill, br = a * 0.8;
   for (let i = 0; i < n; i++) v[i] = Math.min(95, Math.sqrt(a / Math.max(road.lineK[i], 1e-4)));
   for (let q = 0; q < 2; q++) for (let i = n - 1; i >= 0; i--) { const j = (i + 1) % n; v[i] = Math.min(v[i], Math.sqrt(v[j] * v[j] + 2 * br * road.ds)); }
@@ -319,13 +323,14 @@ function think(race, c) {
   ai.off += clamp(dodge + ram - ai.off, -0.09, 0.09);
   const ahead = Math.round((5 + Math.max(v, 0) * 0.42) / road.ds), j = (c.at + ahead) % n, lim = hw - 1.3, off = clamp(road.line[j] + ai.want + ai.off, -lim, lim), dx = road.xs[j] + road.tz[j] * off - c.x, dz = road.zs[j] - road.tx[j] * off - c.z, f = dx * c.fx + dz * c.fz, l = dx * c.lx + dz * c.lz;
   const ang = f > 0.5 ? datan(l / f) : l > 0 ? 1.4 : -1.4, sp2 = Math.max(v * v, 1), lock = Math.min(0.56, (c.spec.base * c.spec.grip * race.w.bio.grip * G) / sp2 + SLIP_Y * 1.02); c.inSteer = clamp((ang * 1.5) / Math.max(lock, 0.12), -1, 1);
-  const vmax = c.plan[(c.at + Math.round(Math.max(v, 0) * 0.12)) % n] * (c.done ? 0.55 : 1); let keys = 0;
+  const vmax = c.plan[(c.at + Math.round(Math.max(v, 0) * 0.12)) % n] * (c.done ? 0.55 : 1) * (c.ease ?? 1); let keys = 0;
   if (v < vmax && slow) keys |= GAS; else if (v > vmax * 1.04 || !slow) keys |= BRAKE;
   if (v > 14 && c.nitro > 0.3 && road.lineK[j] < 1 / 260 && ai.skill > 0.5 && v < vmax * 0.9 && (race.tick >> 7) % 3 === c.id % 3) keys |= NITRO;
   if (Math.abs(ang) > 1 && v < 6) { keys = c.stuck > 40 ? BRAKE : GAS; if (c.stuck > 40) c.inSteer *= -1; }
   c.keys = keys;
-  // The race stays close: those far ahead of the player ease off, those far behind push harder.
-  if (!me.ai && !c.done) { const gap = (c.prog - me.prog) * road.ds; c.boost = 1 - clamp(gap / 900, -0.12, 0.16); }
+  // The race stays close: those far ahead of the player ease off, those far behind push harder. Everyone has a place of his own to
+  // hang around, so an ordinary drive ends in the middle and nitro and ramming decide the rest.
+  if (!me.ai && !c.done) { const gap = (c.prog - me.prog) * road.ds + ((c.id * 5) % 7) * 26 - 40; c.boost = 1 - clamp(gap / 700, -0.14, 0.2); c.ease = 1 - clamp(gap / 420, 0, 0.26) * (1.25 - 0.5 * ai.skill); }
 }
 
 // ---------- recording ----------

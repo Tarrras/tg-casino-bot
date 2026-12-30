@@ -41,18 +41,32 @@ function layRoad(def, R) {
       while (acc + seg < want && i < raw.length - 1) { acc += seg; i++; a = raw[i]; b = raw[(i + 1) % raw.length]; seg = hyp(b[0] - a[0], b[1] - a[1]) * scale; }
       const t = (want - acc) / seg; xs[j] = lerp(a[0], b[0], t) * scale; zs[j] = lerp(a[1], b[1], t) * scale;
     }
-    relax(xs, zs, n);
+    relax(xs, zs, n); if (!widen(xs, zs, n, def.bend ?? 34)) continue;
     let ok = true, tight = 0;
     for (let j = 0; j < n && ok; j++) {
       if (Math.abs(xs[j]) > HALF - 130 || Math.abs(zs[j]) > HALF - 130) ok = false;
-      const c = Math.abs(bend(xs, zs, n, j)); if (c > 1 / 15) ok = false; if (c > 1 / 45) tight++;
+      const c = Math.abs(bend(xs, zs, n, j)); if (c > 1.12 / (def.bend ?? 34)) ok = false; if (c > 1 / 75) tight++;
       if (j % 6 === 0) for (let q = j + 45; q < n - (j < 45 ? 45 - j : 0); q += 6) { const dx = xs[j] - xs[q], dz = zs[j] - zs[q]; if (dx * dx + dz * dz < 62 * 62) { ok = false; break; } }
     }
-    if (ok && (tight > n * 0.06 || tries > 250)) return { n, ds, xs, zs };
+    if (ok && (tight > n * 0.06 || tries > 250)) return { n, ds: even(xs, zs, n), xs, zs };
     if (tries > 2000) throw new Error("no road for " + def.id);
   }
 }
 function relax(xs, zs, n) { for (let k = 0; k < 6; k++) { const x = xs.slice(), z = zs.slice(); for (let i = 0; i < n; i++) { const a = (i + n - 4) % n, b = (i + 4) % n; xs[i] = x[i] * 0.5 + (x[a] + x[b]) * 0.25; zs[i] = z[i] * 0.5 + (z[a] + z[b]) * 0.25; } } }
+/** Opens up bends tighter than the wanted radius, so that a thumb on a phone can take them. */
+function widen(xs, zs, n, radius) {
+  for (let k = 0; k < 400; k++) {
+    let any = false; for (let i = 0; i < n && !any; i++) if (Math.abs(bend(xs, zs, n, i)) > 1 / radius) any = true; if (!any) return true;
+    for (const g of [6, 3, 1]) { const x = xs.slice(), z = zs.slice(); for (let i = 0; i < n; i++) { const a = (i + n - g) % n, b = (i + g) % n; xs[i] = x[i] * 0.5 + (x[a] + x[b]) * 0.25; zs[i] = z[i] * 0.5 + (z[a] + z[b]) * 0.25; } }
+    if (k % 10 === 9) even(xs, zs, n);
+  }
+  return false;
+}
+/** Spreads the points evenly along the line again; returns the step. */
+function even(xs, zs, n) {
+  const x = xs.slice(), z = zs.slice(), d = new Float64Array(n + 1); for (let i = 0; i < n; i++) { const j = (i + 1) % n; d[i + 1] = d[i] + hyp(x[j] - x[i], z[j] - z[i]); }
+  const ds = d[n] / n; for (let i = 0, q = 0; i < n; i++) { const want = i * ds; while (q < n - 1 && d[q + 1] < want) q++; const t = (want - d[q]) / (d[q + 1] - d[q]), j = (q + 1) % n; xs[i] = lerp(x[q], x[j], t); zs[i] = lerp(z[q], z[j], t); } return ds;
+}
 /** Curvature over a few metres: 1/radius, + turns left (towards +x when driving to +z). */
 function bend(xs, zs, n, j) {
   const g = 4, a = (j + n - g) % n, b = (j + g) % n, ax = xs[j] - xs[a], az = zs[j] - zs[a], bx = xs[b] - xs[j], bz = zs[b] - zs[j], la = hyp(ax, az), lb = hyp(bx, bz);

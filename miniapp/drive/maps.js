@@ -15,6 +15,6 @@ export const SKIES = {
   day: { sun: [0.45, 0.72, 0.4], sunColor: 0xfff1da, power: 6.5, zenith: 0x2d6fc4, horizon: 0xc4dcef, glow: 0xe8efF2, ground: 0x6d7050, fill: 1, haze: 1700, clouds: 0.45, exposure: 0.95 },
 };
 export const MAPS = [
-  { id: "hutir", name: "Хутір Перевертайлівка", note: "Поля, сіно, сараї. Паркани тут не доживають до фінішу", seed: 11, biome: "farm", road: "asphalt", width: 11, laps: 2, sky: "evening", length: [2500, 3300] },
+  { id: "hutir", name: "Хутір Перевертайлівка", note: "Поля, сіно, сараї. Паркани тут не доживають до фінішу", seed: 11, biome: "farm", road: "asphalt", width: 16, laps: 2, sky: "evening", length: [2500, 3300] },
 ];
 export const mapById = (id) => MAPS.find((m) => m.id === id);

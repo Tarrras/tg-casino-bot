@@ -59,8 +59,8 @@ export const FINISHES = [["Глянець", 0], ["Металік", 4000], ["Ма
 export function specOf(car, parts = {}) {
   const s = { ...BASE, brake: car.mass * 12.5, ...car }; s.sag *= Math.max(1, s.tall / 1.5); s.travel *= Math.max(1, s.tall / 1.5); // tall cars have softer, longer springs
   for (const [slot, id] of Object.entries(parts)) { const p = PARTS.get(`${slot}:${id}`); if (p) for (const [k, v] of Object.entries(p.fx)) if (k[0] === "+") s[k.slice(1)] += v; else s[k] *= v; }
-  s.torque *= 1.5; s.grip *= 1.25; s.brake *= 1.25; // everything is a bit stronger than in life: a phone race has to be quick
+  s.torque *= 1.5; s.grip *= 1.4; s.brake *= 1.45; // everything is a bit stronger than in life: a phone race has to be quick
   s.ride = s.radius + (s.tall - s.radius) * 0.24; s.mid = s.base * s.cgBack + (car.shape?.over ?? 0.75) - s.len / 2; const f = s.base * s.cgBack, r = f - s.base, x = s.track / 2; s.spots = [[x, f], [-x, f], [x, r], [-x, r]]; return s;
 }
 /** Four bars for the shop, 0..100. */
-export function ratings(s) { const pw = (s.torque * s.redline) / s.mass, c = (v) => Math.max(4, Math.min(100, Math.round(v))); return { speed: c((Math.cbrt((s.torque / 1.5 * s.redline * 0.0001047 * 850) / s.drag) - 38) * 1.75), accel: c((pw / 1.5 - 550) / 32), grip: c((s.grip / 1.25 - 0.9) * 120 + s.down * 12), tough: c((s.tough * s.mass - 800) / 24) }; }
+export function ratings(s) { const pw = (s.torque * s.redline) / s.mass, c = (v) => Math.max(4, Math.min(100, Math.round(v))); return { speed: c((Math.cbrt((s.torque / 1.5 * s.redline * 0.0001047 * 850) / s.drag) - 38) * 1.75), accel: c((pw / 1.5 - 550) / 32), grip: c((s.grip / 1.4 - 0.9) * 120 + s.down * 12), tough: c((s.tough * s.mass - 800) / 24) }; }
