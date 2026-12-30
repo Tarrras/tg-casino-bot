@@ -36,6 +36,10 @@ const COINS: Record<string, [string, string]> = {
 };
 const COIN = Object.keys(COINS).join("|");
 
+const CITIES: Record<string, string> = {
+  warsaw: "у Варшаві", london: "у Лондоні", paris: "у Парижі", madrid: "у Мадриді", istanbul: "у Стамбулі", nyc: "у Нью-Йорку",
+};
+
 const RULES: [RegExp, (m: RegExpExecArray) => string | null][] = [
   [new RegExp(`^What price will (${COIN}) hit (.+?)\\??$`, "i"), (m) => {
     const w = when(m[2]);
@@ -54,9 +58,23 @@ const RULES: [RegExp, (m: RegExpExecArray) => string | null][] = [
     const w = when(m[1]);
     return w && `Скільки твітів напише Ілон Маск: ${w}?`;
   }],
-  [/^(\w+) average rental price (.+?)\??$/i, (m) => {
-    const w = when(m[2]);
-    return w && `Середня ціна оренди ${m[1]} ${w}?`;
+  [/^Donald Trump # Truth Social posts (.+?)\??$/i, (m) => {
+    const w = when(m[1]);
+    return w && `Скільки постів у Truth Social напише Трамп: ${w}?`;
+  }],
+  [/^What will (.+?) say (?:during|at|in|on) (?:his |her |their |the )?(.+?)\??$/i, (m) => `Що скаже ${m[1]}? (${day(m[2])})`],
+  [/^What will (.+?) say\??$/i, (m) => `Що скаже ${m[1]}?`],
+  [/^Will Elon Musk tweet "(.+?)" by ___\??$/i, (m) => `Коли Ілон Маск напише в твіті «${m[1]}»?`],
+  [/^# of views of next MrBeast video on (week|day) 1\??$/i, (m) => `Скільки переглядів збере нове відео MrBeast за перший ${m[1] === "day" ? "день" : "тиждень"}?`],
+  [/^"(.+)" total domestic gross by (.+?)\??$/i, (m) => `«${m[1]}»: скільки фільм збере у США до ${day(m[2])}?`],
+  [/^#(\d) Spotify song( in the US)? this week\?.*$/i, (m) => `Яка пісня буде №${m[1]} у Spotify${m[2] ? " у США" : ""} цього тижня?`],
+  [/^Billboard Hot 100 #(\d+) Song Week of (.+?)\??$/i, (m) => `Billboard Hot 100: яка пісня буде №${m[1]} (тиждень ${day(m[2])})?`],
+  [new RegExp(`^(?:Top|#(\\d)) Spotify Artist in (${M})\\??$`, "i"), (m) => `Хто буде артистом №${m[1] ?? 1} у Spotify ${month(m[2])[2]}?`],
+  [/^Which artists will release (?:a )?new (song|album)s? in (\d{4})\??$/i, (m) => `Хто випустить ${m[1] === "song" ? "нову пісню" : "новий альбом"} у ${m[2]} році?`],
+  [/^Next (.+?) (?:model )?released (?:on|by)\W*$/i, (m) => `Коли вийде наступна модель ${m[1].replace(/ model\b/i, "")}?`],
+  [new RegExp(`^Highest temperature in (.+?) on ((?:${M}) \\d{1,2})\\??$`, "i"), (m) => {
+    const city = CITIES[m[1].toLowerCase()];
+    return city ? `Яка буде найвища температура ${city} ${day(m[2])}?` : null;
   }],
   [new RegExp(`^Fed decision in (${M})\\??$`, "i"), (m) => `Що вирішить ФРС ${month(m[1])[2]}?`],
   [/^"(.+)" (\d+)(?:st|nd|rd|th) Weekend Box Office\??$/i, (m) => `«${m[1]}»: касові збори за ${m[2]}-й вікенд?`],
@@ -82,5 +100,31 @@ export function labelUk(label: string): string {
   const range = when(label);
   return (range ?? day(label))
     .replace(/^by /i, "до ").replace(/^(?:above|over) /i, "понад ").replace(/^(?:below|under) /i, "менше ")
-    .replace(/^No release by /i, "не вийде до ");
+    .replace(/^No release by /i, "не вийде до ")
+    .replace(/ or (?:higher|above|more)$/i, " або більше").replace(/ or (?:below|lower|less)$/i, " або менше")
+    .replace(/^(\d+°F) to (\d+°F)$/, "$1 – $2");
+}
+
+const KYIV = new Intl.DateTimeFormat("uk-UA", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Kiev" });
+const ROUND_COINS: Record<string, string> = { btc: "Біткоїн", eth: "Ефір", sol: "Solana", doge: "Dogecoin" };
+
+/** "Біткоїн за 5 хв: вгору чи вниз? (18:50–18:55)", in Kyiv time */
+export function roundTitle(coin: string, secs: number, from: number, to: number): string | null {
+  const name = ROUND_COINS[coin];
+  return name ? `${name} за ${secs < 3600 ? `${secs / 60} хв` : "годину"}: вгору чи вниз? (${KYIV.format(from)}–${KYIV.format(to)})` : null;
+}
+
+/** "Fulham FC" → "Fulham", "Draw (…)" → "Нічия" */
+export const teamName = (s: string) => (/^Draw\b/.test(s) ? "Нічия" : s.replace(/^(?:AFC|FC) | (?:A?FC|CF|SC)$/g, "").trim());
+
+const LEAGUES: [RegExp, string][] = [
+  [/^setka/, "🏓 Сетка Кап"], [/^nba|^euroleague|^wnba/, "🏀"], [/^nhl|^khl/, "🏒"], [/^nfl/, "🏈"], [/^mlb/, "⚾"], [/^ufc|^box|^mma/, "🥊"],
+  [/^(atp|wta|tennis)/, "🎾"], [/^cs2/, "🎮 CS2"], [/^dota/, "🎮 Dota 2"], [/^lol/, "🎮 LoL"], [/^val/, "🎮 Valorant"],
+];
+/** "Counter-Strike: A vs B (BO3) - Cup" → "🎮 CS2: A – B" */
+export function matchTitle(title: string, slug: string, football = false): string {
+  const league = LEAGUES.find(([re]) => re.test(slug))?.[1] ?? (football ? "⚽" : "🏆");
+  const bare = /^🎮/u.test(league) ? title.replace(/^[^:]+: /, "").replace(/ \(BO\d\).*$/i, "") : title;
+  const names = bare.split(/ vs\.? /i).map(teamName).join(" – ");
+  return `${league}${league.includes(" ") ? ":" : ""} ${names}`;
 }
