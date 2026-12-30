@@ -5,6 +5,7 @@ import { miniApp } from "./miniapp.ts";
 import { pokerApp } from "./pokerapp.ts";
 import { drawDue } from "./jackpot.ts";
 import { predictSettle } from "./predictgame.ts";
+import { raceSync } from "./racegame.ts";
 import { avatarResponse, isAvatarPath } from "./hall.ts";
 
 const bot = createBot();
@@ -12,6 +13,7 @@ const handleUpdate = webhookCallback(bot, "std/http", { secretToken: await webho
 
 const app = miniApp(bot);
 const poker = pokerApp(bot);
+const races = raceSync(bot);
 
 Deno.serve(async (req) => {
   // Mini App APIs: .../functions/v1/casino-bot/app (blackjack) and .../casino-bot/poker
@@ -45,6 +47,15 @@ Deno.serve(async (req) => {
       return new Response(`settled ${await predictSettle(bot)}`);
     } catch (err) {
       console.error("predict tick failed:", err instanceof Error ? err.message : String(err));
+      return new Response("error", { status: 500 });
+    }
+  }
+  // pg_cron (casino.race_tick) calls this while a boar race is due: the evening one at 20:00, starts, finishes.
+  if (path.endsWith("/race-tick")) {
+    try {
+      return new Response(`races ${await races.tick()}`);
+    } catch (err) {
+      console.error("race tick failed:", err instanceof Error ? err.message : String(err));
       return new Response("error", { status: 500 });
     }
   }

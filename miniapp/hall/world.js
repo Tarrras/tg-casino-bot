@@ -1,6 +1,7 @@
 // The hall itself: room, machines, tables, the jackpot diamond, the bar and the big screen.
 // Units are metres; the entrance is at the south (+z), the big screen at the north (-z).
 import * as THREE from "./vendor/three.min.js";
+import { buildGate } from "../race/gate.js";
 import { Builder, canvasTexture, DISPLAY, NEON, floorPatch, glowSprite, makeMaterials, MirrorFloor, neonSign } from "./gfx.js";
 
 export const ROOM = { x0: -13, x1: 13, z0: -12, z1: 13, h: 7.4 };
@@ -102,6 +103,14 @@ export function buildWorld(scene) {
   world.stations.push({
     id: "jp", game: "jp", name: "Джекпот", ico: "💎", cta: "Що в банку", x: 0, z: 1, y: 1.8, r: 2.9, hit: [0, 2, 1, 1.1],
     stand: [0, 3.3, PI], view: { look: [0, 2.15, 1], dir: [0, 0.12, 1], w: 3.2, h: 3.6 },
+  });
+
+  // ---- 🐗 the gate to the boar track (race.html) ----
+  buildGate(b, scene, updaters, 13, -5.75);
+  block(12.5, 13, -7.4, -4.1); circle(11.85, -8.3, 1.1);
+  world.stations.push({
+    id: "rc", game: "rc", name: "Кабанодром", ico: "🐗", cta: "На перегони", x: 11.9, z: -5.75, y: 1.2, r: 1.7, hit: [12.8, 1.5, -5.75, 1.5],
+    stand: [11.9, -5.75, PI / 2], view: null,
   });
 
   if (isNewYear()) {
