@@ -1,15 +1,22 @@
 // All sounds are made on the spot with Web Audio: no files to load.
-let ctx = null, master, music, fx, on = true, noise;
+let ctx = null, master, music, fx, on = true, noise, voices, loud, limit, mic = false, talk = false;
+const UA = navigator.userAgent;
+export const IOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1), ANDROID = /Android/.test(UA);
 
 export function audio() { return ctx; }
 
 /** Call from a tap: phones only let sound start then. tune: "jazz" for the hall, "polka" for the races. */
 export function unlock(tune = "jazz") {
-  if (ctx) { if (ctx.state !== "running") ctx.resume(); return ctx; }
+  if (ctx) { wake(); return ctx; }
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return null;
   ctx = new AC();
-  master = ctx.createGain(); master.connect(ctx.destination);
+  master = ctx.createGain();
+  // Other people's voices go past the sound button, through a limiter that evens out loud and quiet phones.
+  voices = ctx.createDynamicsCompressor(); voices.threshold.value = -20; voices.ratio.value = 5; voices.attack.value = 0.004; voices.connect(ctx.destination);
+  loud = ctx.createGain(); limit = ctx.createDynamicsCompressor(); limit.threshold.value = -6; limit.ratio.value = 12; master.connect(loud).connect(ctx.destination);
+  // A call, the microphone or a locked screen can stop the sound of the page. Start it again at once, or on the next touch.
+  ctx.onstatechange = wake; document.addEventListener("visibilitychange", wake); for (const e of ["pointerdown", "touchend", "click"]) addEventListener(e, wake, { capture: true, passive: true });
   music = ctx.createGain(); music.gain.value = 0.16;
   fx = ctx.createGain(); fx.gain.value = 0.5;
   const room = ctx.createConvolver(), len = ctx.sampleRate * 1.6, imp = ctx.createBuffer(2, len, ctx.sampleRate);
@@ -24,8 +31,26 @@ export function unlock(tune = "jazz") {
 }
 export function setSound(v) { on = v; if (ctx) master.gain.setTargetAtTime(v ? 1 : 0, ctx.currentTime, 0.05); }
 export const soundOn = () => on;
-/** Quieter band while people talk. */
-export function duck(v) { if (ctx) music.gain.setTargetAtTime(v ? 0.05 : 0.16, ctx.currentTime, 0.3); }
+function wake() { if (ctx && ctx.state !== "running" && ctx.state !== "closed" && !document.hidden) ctx.resume().catch(() => {}); }
+/** Quieter band while other people talk. My own voice doesn't count: the microphone hears the band too and would keep it down for ever. */
+export function duck(v) { talk = v; levels(); }
+function levels() { if (ctx) music.gain.setTargetAtTime(talk ? 0.06 : mic && ANDROID ? 0.11 : 0.16, ctx.currentTime, 0.3); }
+export const voiceOut = () => voices;
+
+/** iPhone: tells the system what the sound is for. Without it voices are silent while the ring switch is off. */
+export function session(type) { try { if (navigator.audioSession && navigator.audioSession.type !== type) navigator.audioSession.type = type; } catch { /* old phone */ } }
+/** Call with true just before the microphone opens and with false after it is closed. */
+export function micMode(v) {
+  mic = v; session(v ? "play-and-record" : "playback"); if (!ctx) return; levels();
+  // iPhones play the page at about half the volume while they record: give the lost part back.
+  loud.disconnect(); if (v && IOS) { loud.gain.value = 1.8; loud.connect(limit).connect(ctx.destination); } else { loud.gain.value = 1; loud.connect(ctx.destination); }
+}
+/** Once the microphone is open: iPhones may leave the sound stopped, or "running" with a clock that stands still. */
+export async function revive() {
+  if (!ctx) return; wake(); await sleep(250); const t = ctx.currentTime; await sleep(350);
+  if (ctx.currentTime === t) { await Promise.race([ctx.suspend().catch(() => {}), sleep(500)]); await Promise.race([ctx.resume().catch(() => {}), sleep(500)]); }
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function tone(f, at, dur, { type = "sine", vol = 0.3, out = fx, to = null, attack = 0.005 } = {}) {
   const o = ctx.createOscillator(), g = ctx.createGain();

@@ -365,12 +365,12 @@ async function start() {
   wireUi(); renderer.compile(scene, camera); requestAnimationFrame(frame);
   if (AV.test(r.room.avatar)) player.loadPhoto(`${FN}/avatar/${r.room.avatar}`);
   room = new Room(SUPABASE_URL, SUPABASE_KEY, r.room.topic, events);
-  voice = new Voice(room, (sid, l) => { const a = sid ? people.get(sid)?.a : player; if (a) a.talk = Math.max(a.talk, l); }); voice.onEnded = () => $("bMic").classList.remove("live");
+  voice = new Voice(room, (sid, l) => { const a = sid ? people.get(sid)?.a : player; if (a) a.talk = Math.max(a.talk, l); }); voice.onEnded = () => $("bMic").classList.remove("live"); voice.onSilent = () => toast("Мікрофон увімкнено, але він мовчить. Вимкни й увімкни його ще раз", 5000);
   room.watch(r.topics.rc, pull); room.join({ id: me.id, name: me.name, av: r.room.avatar, suit, hat, mic: false });
   setInterval(() => { if (!document.hidden) pull(); }, 15000); document.addEventListener("visibilitychange", () => { if (!document.hidden) pull(); });
   $("load").classList.add("ready"); $("go").disabled = false; $("go").textContent = "На трибуну";
   $("go").onclick = () => { sound.unlock("polka"); sound.play("bell"); haptic("hit"); started = true; startedAt = performance.now(); document.body.classList.add("in"); $("load").classList.add("gone"); setTimeout(() => $("load").remove(), 800); if (phase() !== "running") openSheet(true); };
   addEventListener("pagehide", () => room?.leave());
 }
-if (params.has("dev")) window.race = { get S() { return S; }, get boars() { return boars; }, get run() { return run; }, get me() { return me; }, people, events, cam, openSheet, setQuality, get renderer() { return renderer; }, setTab: (t) => { tab = t; draft = null; openSheet(true); }, setMode: (m) => { mode = m; camName(); }, get quality() { return quality; }, phase, clock: () => clockOf(S.race) };
+if (params.has("dev")) window.race = { get S() { return S; }, get boars() { return boars; }, get run() { return run; }, get me() { return me; }, get voice() { return voice; }, people, events, cam, openSheet, setQuality, get renderer() { return renderer; }, setTab: (t) => { tab = t; draft = null; openSheet(true); }, setMode: (m) => { mode = m; camName(); }, get quality() { return quality; }, phase, clock: () => clockOf(S.race) };
 start();
