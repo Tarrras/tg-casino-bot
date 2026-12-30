@@ -9,6 +9,7 @@ export const RACE_MS = 34_000;      // from the start until the money is paid (t
 export const CLOSE_MS = 700;        // bets close a moment before the start, when the result goes out
 export const BET_MIN = 100;
 export const BET_MAX = 50_000;      // per player and race, all bets together
+export const BOARS_MAX = 3;        // a player picks at most so many boars in one race, win and top three together
 export const CHIPS = [100, 500, 1000, 5000, 10_000];
 
 export const EVENING = "20:30";     // Kyiv time; bets open at 20:00 (db/009_races.sql)
@@ -98,6 +99,12 @@ export async function finishOrder(seed: string, runners: Runner[]): Promise<numb
 /** Does a bet pay, given the finishing order? */
 export const isWon = (b: { lane: number; kind: BetKind }, finish: number[]) =>
   b.kind === "win" ? finish[0] === b.lane : finish.slice(0, 3).includes(b.lane);
+
+/** May the player bet on this lane too? A boar they already picked is always fine. */
+export const mayPick = (bets: { id: number; lane: number }[], id: number, lane: number) => {
+  const picked = new Set(bets.filter((b) => b.id === id).map((b) => b.lane));
+  return picked.has(lane) || picked.size < BOARS_MAX;
+};
 
 /** A name for a boar: 2–16 letters, digits, spaces and simple marks. Null if it doesn't fit. */
 export function cleanName(raw: unknown): string | null {

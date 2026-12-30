@@ -1,7 +1,7 @@
 // deno test --no-lock race_test.ts
 import { assert, assertAlmostEquals, assertEquals } from "jsr:@std/assert@1";
 import {
-  cleanName, finishOrder, HOUSE, isWon, LANES, newSeed, oddsOf, oddsTable, parseRaceBet, PURSE, RTP, type Runner, topChance, weightOf, winChance,
+  cleanName, finishOrder, HOUSE, isWon, LANES, mayPick, newSeed, oddsOf, oddsTable, parseRaceBet, PURSE, RTP, type Runner, topChance, weightOf, winChance,
 } from "./racerules.ts";
 
 const field = (levels: number[], forms: number[]): Runner[] => levels.map((level, lane) => ({
@@ -59,4 +59,13 @@ Deno.test("bets, names and chat commands", () => {
   assertEquals(parseRaceBet("500 7"), null);
   assertEquals(parseRaceBet("3"), null);
   assert(HOUSE.length >= LANES && HOUSE.every((h) => cleanName(h.name)) && PURSE.length === 3);
+});
+
+Deno.test("a player picks up to three boars, and may add to those already picked", () => {
+  const bets = [{ id: 1, lane: 0 }, { id: 1, lane: 0 }, { id: 1, lane: 4 }, { id: 2, lane: 1 }];
+  assert(mayPick(bets, 1, 2));
+  bets.push({ id: 1, lane: 2 });
+  assert(!mayPick(bets, 1, 3));
+  assert(mayPick(bets, 1, 4));
+  assert(mayPick(bets, 2, 3));
 });
