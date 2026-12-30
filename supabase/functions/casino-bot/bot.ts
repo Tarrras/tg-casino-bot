@@ -14,6 +14,7 @@ import * as cr from "./crash.ts";
 import { crashSync } from "./crashgame.ts";
 import { sendWinVideo } from "./winvideo.ts";
 import { postHall } from "./hall.ts";
+import { postPredict } from "./predictgame.ts";
 import { jackpotStatus, renderJackpot, JACKPOT_RATE, DRAW_TIME } from "./jackpot.ts";
 
 const fmt = (n: string | number) => Number(n).toLocaleString("uk-UA");
@@ -164,6 +165,7 @@ const HELP =
   `/poker — покерний стіл (техаський холдем, у Mini App)\n` +
   `/roulette — рулетка на всю групу (раунд ${rl.ROUND_SEC} с)\n` +
   `/litak — ✈️ Літачок на всю групу: множник росте, забери, поки літачок у небі (/litak 1000 2 — ставка з авто-виведенням на ×2)\n` +
+  `/prognoz — 🔮 прогнози: став на справжні події (політика, крипта) за коефіцієнтами з Polymarket\n` +
   `/jackpot — 💎 джекпот групи: ${JACKPOT_RATE * 100}% кожної ставки в банк, щодня о ${DRAW_TIME} його отримує випадковий гравець\n` +
   `/duel 5000 — дуель на кубиках (відповіддю на повідомлення суперника або відкритий виклик)\n` +
   `бонус — щоденно ${fmt(config.dailyBonus)} ₴ + ${config.dailyFreeSpins} фріспінів\n` +
@@ -364,6 +366,9 @@ export function createBot() {
     if (ctx.chat.type === "private") return ctx.reply("Зал є в кожної групи: додай мене в групу й напиши там /hall 🙂");
     await postHall(bot, ctx.chat.id, ctx.message?.message_id);
   });
+
+  // ---------- 🔮 bets on real events ----------
+  bot.command(["prognoz", "predict", "pm"], (ctx) => postPredict(bot, ctx.chat.id, ctx.message?.message_id));
 
   // ---------- roulette ----------
   async function openRoulette(ctx: Context) {

@@ -179,9 +179,9 @@
   .live.on { background: var(--win); box-shadow: 0 0 6px var(--win); }
 
   /* games menu */
-  .tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin: 10px 0 4px; }
+  .tabs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin: 10px 0 4px; }
   .tab {
-    padding: 8px 1px; border-radius: 12px; font-size: 11px; font-weight: 700; text-align: center; color: var(--muted);
+    padding: 8px 0; border-radius: 12px; font-size: 10.5px; letter-spacing: -.2px; font-weight: 700; text-align: center; color: var(--muted);
     background: rgba(0,0,0,.22); border: 1px solid rgba(255,255,255,.08); cursor: pointer; white-space: nowrap;
   }
   .tab .ico { display: block; font-size: 20px; line-height: 1.1; margin-bottom: 2px; }
@@ -318,6 +318,40 @@
   button.cashout { background: linear-gradient(180deg, #7ef0b0, #22a35a 60%, #157a40); color: #062814; }
   button.done { background: rgba(74,222,128,.18); color: var(--win); box-shadow: inset 0 0 0 1px rgba(74,222,128,.5); }
   button.idle { background: rgba(255,255,255,.08); color: var(--muted); box-shadow: none; }
+  /* 🔮 predictions */
+  .pm-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; margin: 10px 0 8px; border-radius: 12px; background: rgba(0,0,0,.28); }
+  .pm-seg div { text-align: center; padding: 8px 4px; border-radius: 9px; font-size: 13px; font-weight: 700; color: var(--muted); cursor: pointer; }
+  .pm-seg .on { background: rgba(255,255,255,.14); color: var(--text); }
+  .pm-cats { display: flex; gap: 6px; overflow-x: auto; margin: 0 -12px 10px; padding: 0 12px; scrollbar-width: none; }
+  .pm-cats::-webkit-scrollbar { display: none; }
+  .pm-cats div { flex: none; padding: 7px 12px; border-radius: 999px; font-size: 13px; font-weight: 700; background: rgba(0,0,0,.25); border: 1px solid rgba(255,255,255,.1); cursor: pointer; }
+  .pm-cats .on { color: #2b1f05; background: var(--gold); border-color: transparent; }
+  .pm-card { background: rgba(0,0,0,.24); border: 1px solid rgba(255,255,255,.09); border-radius: 16px; padding: 12px; margin-bottom: 10px; }
+  .pm-top { display: flex; gap: 10px; align-items: flex-start; }
+  .pm-pic { width: 42px; height: 42px; border-radius: 10px; flex: none; display: grid; place-items: center; font-size: 22px; background: rgba(255,255,255,.1) center / cover; overflow: hidden; }
+  .pm-pic img { width: 100%; height: 100%; object-fit: cover; }
+  .pm-title { font-weight: 700; font-size: 15px; line-height: 1.3; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .pm-title small { display: block; margin-top: 3px; font-weight: 500; font-size: 12px; color: var(--muted); }
+  .pm-pct { flex: none; font-weight: 900; font-size: 20px; color: var(--gold); text-align: right; }
+  .pm-pct small { display: block; font-size: 10px; font-weight: 600; color: var(--muted); }
+  .pm-row { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+  .pm-row .lbl { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pm-row .pc { flex: none; width: 38px; text-align: right; font-weight: 800; font-size: 14px; }
+  .pm-side { flex: 1; padding: 11px 4px; font-size: 14px; border-radius: 10px; box-shadow: none; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pm-row .lbl ~ .pm-side { flex: none; width: 78px; padding: 9px 2px; font-size: 12.5px; }
+  .pm-side:active { box-shadow: none; }
+  .pm-side.a { background: rgba(74,222,128,.2); color: #8ff0b4; } .pm-side.b { background: rgba(248,113,113,.2); color: #ffaaaa; }
+  .pm-side.a.on { background: #2fae64; color: #fff; } .pm-side.b.on { background: #d04848; color: #fff; }
+  .pm-more { margin-top: 10px; text-align: center; font-size: 13px; font-weight: 700; color: var(--gold); cursor: pointer; }
+  .pm-bet { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 13px; color: var(--muted); }
+  .pm-bet b { color: var(--text); } .pm-bet .w { color: var(--win); font-weight: 800; } .pm-bet .l { color: var(--lose); font-weight: 800; }
+  .pm-sell { width: 100%; margin-top: 10px; padding: 10px; font-size: 14px; }
+  .panel.pm { background: rgba(3,22,14,.97); border-top: 1px solid rgba(255,255,255,.12); }
+  .pm-slip { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .pm-slip div { flex: 1; min-width: 0; font-size: 13px; color: var(--muted); }
+  .pm-slip div b { display: block; color: var(--text); font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pm-slip button { flex: none; width: 36px; padding: 8px 0; }
+  .pm-foot { text-align: center; font-size: 12px; line-height: 1.5; color: var(--muted); margin: 14px 8px; }
   /* entrance to the 3D hall */
   .to-hall {
     display: flex; align-items: center; gap: 12px; margin: 10px 0 2px; padding: 11px 14px; border-radius: 14px; cursor: pointer;
@@ -366,10 +400,12 @@ const TABS = [
   { id: "sl", ico: "🎰", name: "Слоти" },
   { id: "rl", ico: "🎡", name: "Рулетка" },
   { id: "cr", ico: "✈️", name: "Літачок" },
+  { id: "pm", ico: "🔮", name: "Прогнози" },
   { id: "pk", ico: "♠️", name: "Покер" },
 ];
+const SOLO = new Set(["sl", "pm"]); // tabs that work without a group
 const startParam = String(tg?.initDataUnsafe?.start_param ?? "");
-const linkGame = (/_(bj|sl|rl|cr)$/.exec(startParam) || [])[1];
+const linkGame = (/_(bj|sl|rl|cr|pm)$/.exec(startParam) || [])[1];
 const hasGroupLink = /^[tp]-?\d/.test(startParam);
 let tab = window.__embed || sessionStorage.getItem("tab") || linkGame || (hasGroupLink ? "bj" : "sl");
 if (!TABS.some((t) => t.id === tab && t.id !== "pk")) tab = "bj";
@@ -383,7 +419,7 @@ let liveOn = false;
 let holdBalance = null;   // balance shown while a spin is still animating
 let clockSkew = 0;
 const serverNow = () => Date.now() + clockSkew;
-const state = { bj: null, sl: null, rl: null, cr: null };
+const state = { bj: null, sl: null, rl: null, cr: null, pm: null };
 let jackpot = null;       // the group's daily jackpot { pool, nextDrawAt, players, last }
 
 function haptic(kind) {
@@ -432,6 +468,7 @@ function absorb(game, r) {
   if (game === "sl" && r.slots) state.sl = { ...(state.sl || {}), info: r.slots };
   if (game === "rl" && r.ok) state.rl = r;
   if (game === "cr" && r.crash !== undefined) absorbCrash(r);
+  if (game === "pm" && r.predict) state.pm = r.predict;
   if (r.jackpot !== undefined) jackpot = r.jackpot;
 }
 
@@ -513,7 +550,7 @@ function renderHead() {
       </div>
     </div>
     <div class="to-hall" data-hall><span class="ico">🏛</span><span><b>Зайти в 3D-зал</b><small>${group ? "Ходіть, грайте й говоріть разом наживо" : "Слоти, бар і весь зал у 3D"}</small></span><span class="go">→</span></div>
-    <div class="tabs">${TABS.map((t) => `<div class="tab${t.id === tab ? " on" : ""}${t.id !== "sl" && !group ? " off" : ""}" data-tab="${t.id}"><span class="ico">${t.ico}</span>${t.name}</div>`).join("")}</div>
+    <div class="tabs">${TABS.map((t) => `<div class="tab${t.id === tab ? " on" : ""}${!SOLO.has(t.id) && !group ? " off" : ""}" data-tab="${t.id}"><span class="ico">${t.ico}</span>${t.name}</div>`).join("")}</div>
     ${jackpot ? `<div class="jackpot" data-jp><span>💎 Джекпот групи</span><b>${fmt(jackpot.pool)} ₴</b><span>розіграш о ${new Date(jackpot.nextDrawAt).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" })}</span></div>` : ""}`;
 }
 
@@ -541,6 +578,7 @@ $head.addEventListener("click", async (e) => {
 });
 
 function render() {
+  $panel.classList.toggle("pm", tab === "pm");
   if (!me && tab !== "sl" && !state[tab]) return; // first answer not here yet
   renderHead();
   if (tab !== "rl") stopWheelLoop();
@@ -549,6 +587,7 @@ function render() {
   else if (tab === "sl") renderSlots();
   else if (tab === "rl") renderRoulette();
   else if (tab === "cr") renderCrash();
+  else if (tab === "pm") renderPredict();
 }
 
 function noGroup(icon, cmd) {
@@ -1251,6 +1290,149 @@ setInterval(() => {
   if (ph === "flying") refresh("cr");
 }, 3000);
 
+// =====================================================================
+// 🔮 Predictions: real events from Polymarket, bets in the game's ₴. The server takes the odds
+// from the live price at the moment of the bet; if they got worse, it asks again.
+// =====================================================================
+let pmView = "events", pmCat = "hot";
+let pmPick = null;            // the open bet slip: { event, market, outcome }
+let pmStake = Number(sessionStorage.getItem("pmStake")) || 1000;
+let pmSell = null;            // id of the bet whose sale waits for a second tap
+const pmOpen = new Set();     // events with all answers shown
+const pmIcon = (cat) => (state.pm?.cats.find((c) => c.id === cat)?.name ?? "🔮").split(" ")[0];
+
+function endsIn(ts) {
+  if (!ts) return "";
+  const h = (ts - serverNow()) / 3600000;
+  if (h <= 0) return "чекаємо на результат";
+  if (h < 48) return `ще ${Math.max(1, Math.round(h))} год`;
+  if (h < 24 * 45) return `ще ${Math.round(h / 24)} дн.`;
+  return `до ${new Date(ts).toLocaleDateString("uk-UA", { day: "numeric", month: "long", ...(h > 24 * 300 && { year: "numeric" }) })}`;
+}
+
+function sideBtn(e, m, i, withName) {
+  const s = m.sides[i];
+  const on = pmPick && pmPick.market === m.id && pmPick.outcome === i ? " on" : "";
+  return `<button class="pm-side ${i ? "b" : "a"}${on}" data-pick="${esc(e.id)}:${esc(m.id)}:${i}">${withName ? `${esc(s.name)} ` : ""}${fx(s.odds)}</button>`;
+}
+
+function eventHtml(e) {
+  const one = e.markets.length === 1 && !e.markets[0].label;
+  const pic = `<div class="pm-pic">${e.image ? `<img src="${esc(e.image)}" alt="" loading="lazy" data-ico="${pmIcon(e.cat)}">` : pmIcon(e.cat)}</div>`;
+  const top = (right) => `<div class="pm-top">${pic}<div class="pm-title">${esc(e.title)}<small>${endsIn(e.endsAt)}</small></div>${right}</div>`;
+  if (one) {
+    const m = e.markets[0];
+    return `<div class="pm-card">${top(`<div class="pm-pct">${m.sides[0].chance}%<small>${esc(m.sides[0].name)}</small></div>`)}
+      <div class="pm-row">${sideBtn(e, m, 0, true)}${sideBtn(e, m, 1, true)}</div></div>`;
+  }
+  const all = pmOpen.has(e.id) ? e.markets : e.markets.slice(0, 3);
+  return `<div class="pm-card">${top("")}
+    ${all.map((m) => `<div class="pm-row"><span class="lbl">${esc(m.label ?? m.sides[0].name)}</span><span class="pc">${m.sides[0].chance}%</span>${sideBtn(e, m, 0, true)}${sideBtn(e, m, 1, true)}</div>`).join("")}
+    ${e.markets.length > all.length ? `<div class="pm-more" data-more="${esc(e.id)}">Ще ${e.markets.length - all.length}</div>` : ""}</div>`;
+}
+
+function betHtml(b) {
+  if (b.status !== "open") {
+    const net = b.payout - b.stake;
+    const word = { won: "✅ Зіграло", lost: "❌ Не зіграло", refunded: "↩️ Нічия, ставку повернуто", sold: "💰 Продано" }[b.status];
+    return `<div class="pm-card"><div class="pm-title">${esc(b.title)}<small>${esc(b.pick)} · ${fx(b.odds)}</small></div>
+      <div class="pm-bet"><span>${word}</span><span class="${net > 0 ? "w" : net < 0 ? "l" : ""}">${net > 0 ? "+" : net < 0 ? "−" : ""}${fmt(Math.abs(net))} ₴</span></div></div>`;
+  }
+  return `<div class="pm-card"><div class="pm-title">${esc(b.title)}<small>${endsIn(b.endsAt)}</small></div>
+    <div class="pm-bet"><span>Вибір: <b>${esc(b.pick)}</b></span><span>шанс зараз <b>${b.chance}%</b></span></div>
+    <div class="pm-bet"><span>Ставка <b>${fmt(b.stake)} ₴</b> · ${fx(b.odds)}</span><span>виграш <b>${fmt(b.win)} ₴</b></span></div>
+    ${b.sale ? `<button class="ghost pm-sell" data-sell="${b.id}" ${busy ? "disabled" : ""}>${pmSell === b.id ? `Точно продати за ${fmt(b.sale)} ₴?` : `Продати зараз за ${fmt(b.sale)} ₴`}</button>` : `<div class="pm-bet"><span>Ставка грає до результату</span></div>`}</div>`;
+}
+
+function renderPredict() {
+  const d = state.pm;
+  if (!d) { $view.dataset.view = "wait"; $view.innerHTML = `<div class="notice"><div class="spinner"></div>Дивимось, що діється у світі…</div>`; $panel.hidden = true; return; }
+  const catsAt = document.querySelector(".pm-cats")?.scrollLeft ?? 0;
+  const openBets = d.mine.filter((b) => b.status === "open");
+  const views = [["events", "Події"], ["mine", `Мої${openBets.length ? ` · ${openBets.length}` : ""}`], ["group", `Група${d.group.length ? ` · ${d.group.length}` : ""}`]];
+  let html = `<div class="pm-seg">${views.map(([id, name]) => `<div class="${id === pmView ? "on" : ""}" data-pmview="${id}">${name}</div>`).join("")}</div>`;
+  if (pmView === "events") {
+    const cats = d.cats.filter((c) => d.events.some((e) => e.cat === c.id));
+    if (pmCat !== "hot" && !cats.some((c) => c.id === pmCat)) pmCat = "hot";
+    const list = pmCat === "hot" ? d.events.slice(0, 15) : d.events.filter((e) => e.cat === pmCat);
+    html += `<div class="pm-cats">${[{ id: "hot", name: "🔥 Гарячі" }, ...cats].map((c) => `<div class="${c.id === pmCat ? "on" : ""}" data-pmcat="${c.id}">${c.name}</div>`).join("")}</div>`;
+    html += list.length ? list.map(eventHtml).join("") : `<div class="empty">Подій зараз немає, зазирни трохи згодом</div>`;
+    html += `<div class="pm-foot">Події, шанси й результати беремо з Polymarket. Ставки лише у віртуальних ₴.</div>`;
+  } else if (pmView === "mine") {
+    const done = d.mine.filter((b) => b.status !== "open");
+    html += openBets.length ? openBets.map(betHtml).join("") : `<div class="empty">Відкритих ставок немає. Обери подію й постав!</div>`;
+    if (done.length) html += `<div class="section" style="margin:14px 0 8px">Завершені</div>${done.map(betHtml).join("")}`;
+  } else {
+    html += d.group.length ? d.group.map((b) => `<div class="pm-card"><div class="pm-title">${esc(b.title)}</div>
+        <div class="pm-bet"><span>${b.userId === me?.id ? "🫵 " : "👤 "}<b>${esc(b.name)}</b>: ${esc(b.pick)}</span><span><b>${fmt(b.stake)} ₴</b> ${fx(b.odds)}</span></div></div>`).join("")
+      : `<div class="empty">${group ? "У групі ще ніхто не поставив. Будь першим!" : "Відкрий прогнози з групи (/prognoz), щоб бачити ставки друзів"}</div>`;
+  }
+  $view.dataset.view = "pm";
+  $view.innerHTML = html;
+  const $cats = document.querySelector(".pm-cats");
+  if ($cats) $cats.scrollLeft = catsAt;
+  $view.querySelectorAll(".pm-pic img").forEach((img) => { img.onerror = () => { img.parentNode.textContent = img.dataset.ico; }; });
+  renderSlip();
+}
+
+function pickNow() {
+  const e = pmPick && state.pm?.events.find((x) => x.id === pmPick.event);
+  const m = e?.markets.find((x) => x.id === pmPick.market);
+  // After "the odds changed" the slip keeps the new odds, even if the list is refreshed with older ones.
+  return m ? { e, m, s: { ...m.sides[pmPick.outcome], ...(pmPick.odds && { odds: pmPick.odds }) } } : null;
+}
+
+function renderSlip() {
+  const p = pmView === "events" ? pickNow() : null;
+  $panel.hidden = !p;
+  if (!p) return;
+  const dis = busy ? "disabled" : "";
+  const poor = (me?.balance ?? 0) < pmStake;
+  $panel.innerHTML = `<div class="pm-slip"><div><b>${p.m.label ? `${esc(p.m.label)}: ` : ""}${esc(p.s.name)} · ${fx(p.s.odds)}</b>${esc(p.e.title)}</div><button class="ghost" data-pmclose>✕</button></div>
+    <div class="row chips">${(state.pm.chips ?? []).map((c) => `<button data-pmstake="${c}" class="${c === pmStake ? "sel" : ""}" ${dis}>${fmt(c)}</button>`).join("")}</div>
+    <div class="row"><button data-pmbet ${busy || poor ? "disabled" : ""}>${poor ? "Замало грошей" : `Поставити ${fmt(pmStake)} ₴ → ${fmt(Math.floor((pmStake * p.s.odds) / 100))} ₴`}</button></div>`;
+}
+
+function predictPanel(e) {
+  if (tab !== "pm") return false;
+  if (e.target.closest("[data-pmclose]")) { pmPick = null; render(); return true; }
+  const c = e.target.closest("[data-pmstake]");
+  if (c) { pmStake = Number(c.dataset.pmstake); sessionStorage.setItem("pmStake", pmStake); haptic("tap"); renderSlip(); return true; }
+  if (e.target.closest("[data-pmbet]")) { predictBet(); return true; }
+  return false;
+}
+
+async function predictBet() {
+  const p = pickNow();
+  if (!p) return;
+  const r = await act("pm", "bet", { event: p.e.id, market: p.m.id, outcome: pmPick.outcome, amount: pmStake, odds: p.s.odds });
+  if (r?.placed) { haptic("success"); pmPick = null; render(); }
+  else if (r?.moved && pmPick) { pmPick.odds = r.moved; render(); }
+}
+
+$view.addEventListener("click", (e) => {
+  if (tab !== "pm" || !state.pm) return;
+  const v = e.target.closest("[data-pmview]"), cat = e.target.closest("[data-pmcat]"), more = e.target.closest("[data-more]");
+  const pick = e.target.closest("[data-pick]"), sell = e.target.closest("[data-sell]");
+  if (v) { pmView = v.dataset.pmview; pmSell = null; }
+  else if (cat) pmCat = cat.dataset.pmcat;
+  else if (more) pmOpen.add(more.dataset.more);
+  else if (pick) {
+    const [event, market, outcome] = pick.dataset.pick.split(":");
+    pmPick = pmPick?.market === market && pmPick.outcome === Number(outcome) ? null : { event, market, outcome: Number(outcome) };
+  } else if (sell) {
+    const id = Number(sell.dataset.sell);
+    if (pmSell === id) {
+      pmSell = null;
+      act("pm", "sell", { bet: id, value: state.pm.mine.find((b) => b.id === id)?.sale ?? 0 }).then((r) => { if (r?.sold) haptic("success"); });
+      return;
+    }
+    pmSell = id;
+  } else return;
+  haptic("tap");
+  render();
+});
+
 $view.addEventListener("click", (e) => {
   const c = e.target.closest("[data-kind]");
   if (!c || tab !== "rl") return;
@@ -1277,7 +1459,7 @@ $panel.addEventListener("click", (e) => {
   if (sb) { slBet = Number(sb.dataset.slbet); sessionStorage.setItem("slBet", slBet); haptic("tap"); render(); return; }
   const sf = e.target.closest("[data-slfree]");
   if (sf) { slFree = Number(sf.dataset.slfree); haptic("tap"); render(); return; }
-  if (crashControls(e)) return;
+  if (crashControls(e) || predictPanel(e)) return;
   const rc = e.target.closest("[data-rlchip]");
   if (rc) { rlChip = Number(rc.dataset.rlchip); sessionStorage.setItem("rlChip", rlChip); haptic("tap"); render(); return; }
   const b = e.target.closest("button[data-act]");
@@ -1308,7 +1490,7 @@ if (window.__toPoker || window.__toHall) {
       if (r.error === "auth") return fatal(r);
       absorb("sl", r);
     } catch (e) { console.error(e); }
-    if (!group && tab !== "sl") tab = "sl";
+    if (!group && !SOLO.has(tab)) tab = "sl";
     render();
     if (tab !== "sl") refresh();
   })();
