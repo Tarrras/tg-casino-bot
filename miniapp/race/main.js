@@ -116,12 +116,12 @@ function moveBoars(dt, t) {
 }
 
 // ---------------------------------------------------------------- the show
-let order = [], said = -1, cheered = 0, hoof = 0;
+let order = [], said = -1, cheered = 0;
 function live(x, c, r, dt) {
   order = standings(run, r); const lead = boars[order[0]];
   const home = clamp((lead.q.s - LAP + 60) / 60, 0, 1);
-  world.crowd.excite(c > run.total + 5 ? 0.25 : 0.3 + home * 0.7); sound.crowd(c > run.total + 5 ? 0.1 : 0.22 + home * 0.78);
-  hoof -= dt * (isSlow(c) ? 0.4 : 1); if (hoof < 0 && lead.speed > 3) { hoof = 0.062 + Math.random() * 0.05; sound.play("hoof", 0.8); }
+  world.crowd.excite(c > run.total + 5 ? 0.25 : 0.3 + home * 0.7);
+  sound.gallop(dt, lead.speed);
   $("slow").classList.toggle("on", isSlow(c));
   order.forEach((l, i) => { const d = $("board").querySelector(`[data-l="${l}"]`); d.style.transform = `translateY(${i * 31}px)`; });
   let i = run.lines.length - 1; while (i >= 0 && run.lines[i].r > r) i--; if (i > said) { said = i; if (r - run.lines[i].r < 1.2) speak(run.lines[i].text); }
@@ -154,7 +154,7 @@ function clockwork() {
     el.firstChild.textContent = text; el.classList.toggle("hot", left <= 10);
     const bank = x.bets.reduce((s, b) => s + b.amount, 0); el.lastChild.textContent = `${x.kind === "evening" ? "Вечірній заїзд" : "До старту"}${bank ? `, у ставках ${fmt(bank)} ₴` : ""}`;
     if (left !== ticked) { ticked = left; if (started) { if (left <= 3 && left > 0) { if (left === 3) openSheet(false); big(left); sound.play("beep"); haptic("tap"); } else if (left <= 10 && left > 3) sound.play("tick"); } }
-    world.crowd.excite(left < 8 ? 0.4 : 0.06); sound.crowd(left < 8 ? 0.35 : 0.05);
+    world.crowd.excite(left < 8 ? 0.4 : 0.06);
     world.screen.show(`СТАРТ ЗА ${text}`, x.runners.map((r) => ({ lane: r.lane, text: r.name, right: fx(r.odds.win) })));
   } else if (ph === "running") {
     if (ticked !== "go") { ticked = "go"; if (started && c < 3) { openSheet(false); big("Гоп!"); sound.play("horn"); haptic("hit"); } }
@@ -163,7 +163,7 @@ function clockwork() {
     if (ticked !== ph) { if (ph === "cancelled" && started && ticked !== null) { tab = "bets"; openSheet(true); toast("Ніхто не поставив, тож кабани пішли спати"); } ticked = ph; drawSheet(); }
     const at = S ? new Date(S.eveningAt).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" }) : "";
     if (x?.finish) world.screen.show(`ПЕРЕМІГ ${boars[x.finish[0]].name.toUpperCase()}`, x.finish.map((l) => ({ lane: l, text: boars[l].name }))); else world.screen.show(at, [], "Вечірній заїзд");
-    if (!(seen === x?.id && c < (run?.total ?? 0) + 5)) { world.crowd.excite(0.05); sound.crowd(0.03); }
+    if (!(seen === x?.id && c < (run?.total ?? 0) + 5)) world.crowd.excite(0.05);
   }
   el.style.display = ph === "betting" ? "" : "none";
   // the result comes right after the start, the money right after the finish
