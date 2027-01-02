@@ -143,7 +143,7 @@ export async function drawDue(bot: Bot): Promise<number> {
         `💎 <b>Джекпот дня!</b>\n\n${who} забирає <b>${fmt(d.amount)} ₴</b> 🎉\n` +
           `Розігрували серед ${d.players} ${plural(d.players, "гравця", "гравців", "гравців")}, що грали з минулого розіграшу.\n\n` +
           `Новий банк уже ${fmt(d.nextPool)} ₴, наступний розіграш завтра о ${DRAW_TIME}. ` +
-          `Кожна ставка в групі докидає ${JACKPOT_RATE * 100}% у банк: /jackpot`,
+          `Кожна ставка в групі докидає ${JACKPOT_RATE * 100}% у банк.`,
         { parse_mode: "HTML" },
       )).catch((e) => console.error("jackpot: announce failed:", e instanceof Error ? e.message : String(e)));
       if (msg) videos.push(sendWinVideo(bot.api, chatId, msg.message_id));
@@ -160,21 +160,4 @@ function plural(n: number, one: string, few: string, many: string) {
   if (m10 === 1 && m100 !== 11) return one;
   if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
   return many;
-}
-
-/** The /jackpot message. */
-export function renderJackpot(s: JackpotStatus): string {
-  const mins = Math.max(0, Math.round((s.nextDrawAt - Date.now()) / 60000));
-  const left = mins >= 60 ? `${Math.floor(mins / 60)} год ${mins % 60} хв` : `${mins} хв`;
-  const lines = [
-    `💎 <b>Джекпот групи: ${fmt(s.pool)} ₴</b>`,
-    "",
-    `⏰ Розіграш щодня о ${DRAW_TIME} (за Києвом), до нього ${left}.`,
-    `👥 У розіграші: ${s.players} ${plural(s.players, "гравець", "гравці", "гравців")}.`,
-    "",
-    `Кожна ставка в будь-якій грі цієї групи докидає ${JACKPOT_RATE * 100}% у банк (за рахунок казино, твій виграш не зменшується). ` +
-      `Увечері весь банк отримує один випадковий гравець з тих, хто зробив хоч одну ставку з минулого розіграшу. Шанси в усіх рівні.`,
-  ];
-  if (s.last) lines.push("", `Минулого разу: ${esc(s.last.name)} забрав ${fmt(s.last.amount)} ₴ 🏆`);
-  return lines.join("\n");
 }

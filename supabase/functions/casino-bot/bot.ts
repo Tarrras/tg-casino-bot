@@ -4,9 +4,7 @@ import { upsertPlayer, deposit, claimBonus, returnFreeSpins, useFreeSpins, group
 import { credit, debit, recordRound } from "./wallet.ts";
 import { decodeSlot, FREE_SPIN_BET, FREE_SPINS_MAX, freeSpinStake, parseFreeSpins, slotMultiplier, SLOT_DEFAULT, SLOT_MAX, SLOT_MIN } from "./slots.ts";
 import * as bj from "./blackjack.ts";
-import * as duel from "./duel.ts";
 import * as rl from "./roulette.ts";
-import { InlineKeyboard } from "grammy";
 import { sql as sql_ } from "./db.ts";
 import { appLink } from "./tablelink.ts";
 import { postPokerTable } from "./pokerapp.ts";
@@ -14,12 +12,10 @@ import * as cr from "./crash.ts";
 import { crashSync } from "./crashgame.ts";
 import { sendWinVideo } from "./winvideo.ts";
 import { postHall } from "./hall.ts";
-import { postPredict } from "./predictgame.ts";
 import { chatBet, raceSync } from "./racegame.ts";
 import { BET_MAX as RACE_MAX, BET_MIN as RACE_MIN, EVENING, parseRaceBet } from "./racerules.ts";
-import { renderDrive } from "./drivegame.ts";
 import { latestRace, placeBet as placeRaceBet } from "./race.ts";
-import { jackpotStatus, renderJackpot, JACKPOT_RATE, DRAW_TIME } from "./jackpot.ts";
+import { JACKPOT_RATE, DRAW_TIME } from "./jackpot.ts";
 
 const fmt = (n: string | number) => Number(n).toLocaleString("uk-UA");
 const uah = (n: string | number) => `${fmt(n)} ₴`;
@@ -160,26 +156,43 @@ export function rouletteSync(bot: Bot) {
   return { spin, schedule, open, refresh };
 }
 
+/** The bot's menu in Telegram ("/"). Service commands and short aliases work too, they are just not listed. */
+const MENU = [
+  { command: "slots", description: "🎰 Слоти: /slots 1000" },
+  { command: "bj", description: "🃏 Блекджек на всю групу" },
+  { command: "poker", description: "♠️ Покер" },
+  { command: "roulette", description: "🎡 Рулетка на всю групу" },
+  { command: "litak", description: "✈️ Літачок: забери, поки не полетів" },
+  { command: "race", description: "🐗 Перегони кабанів" },
+  { command: "hall", description: "🏛 3D-зал групи" },
+  { command: "top", description: "🏆 Лідери групи" },
+  { command: "bonus", description: "🎁 Щоденний бонус" },
+  { command: "fs", description: "🎟 Крутнути фріспіни: /fs або /fs все" },
+];
+
+/** Puts MENU into Telegram if it shows something else. Runs once per start of the function. */
+async function syncMenu(bot: Bot) {
+  const now = await bot.api.getMyCommands();
+  const same = now.length === MENU.length &&
+    now.every((c, i) => c.command === MENU[i].command && c.description === MENU[i].description);
+  if (!same) await bot.api.setMyCommands(MENU);
+}
+
 const HELP =
   `🎰 <b>Казино</b> (віртуальні гривні, не справжні гроші)\n\n` +
-  `/deposit — отримати ${fmt(config.depositAmount)} ₴ (один раз)\n` +
-  `/hall — 🏛 3D-зал групи: ходіть, грайте й говоріть разом наживо\n` +
-  `/slots 1000 — крутнути слоти зі ставкою 1000\n` +
-  `/bj — відкрити стіл блекджеку для всієї групи\n` +
-  `/poker — покерний стіл (техаський холдем, у Mini App)\n` +
-  `/roulette — рулетка на всю групу (раунд ${rl.ROUND_SEC} с)\n` +
-  `/litak — ✈️ Літачок на всю групу: множник росте, забери, поки літачок у небі (/litak 1000 2 — ставка з авто-виведенням на ×2)\n` +
-  `/race — 🐗 перегони кабанів: ставки, 3D-трансляція, свій кабан. Великий заїзд щодня о ${EVENING}\n` +
-  `/drive — 🏎 «Жерсть»: гонки без правил, 40 авто, тюнінг, перше авто в подарунок\n` +
-  `/prognoz — 🔮 прогнози: став на справжні події (політика, крипта) за коефіцієнтами з Polymarket\n` +
-  `/jackpot — 💎 джекпот групи: ${JACKPOT_RATE * 100}% кожної ставки в банк, щодня о ${DRAW_TIME} його отримує випадковий гравець\n` +
-  `/duel 5000 — дуель на кубиках (відповіддю на повідомлення суперника або відкритий виклик)\n` +
-  `бонус — щоденно ${fmt(config.dailyBonus)} ₴ + ${config.dailyFreeSpins} фріспінів\n` +
-  `/fs — фріспін у слотах (як ставка ${FREE_SPIN_BET} ₴)\n` +
-  `/fs 10 — об'єднати 10 фріспінів в один спін зі ставкою ${fmt(freeSpinStake(10))} ₴ (/fs все — усі одразу)\n` +
-  `/balance — твій баланс\n/top — лідери групи\n\n` +
-  `Слоти: 7️⃣7️⃣7️⃣ ×20, три однакові ×7, дві 7️⃣ ×2.\n` +
-  `Блекджек: блекджек платить 3:2, дилер стоїть на 17.`;
+  `<b>Ігри</b>\n` +
+  `/slots 1000 — слоти зі ставкою 1000\n` +
+  `/bj — блекджек\n` +
+  `/poker — покер\n` +
+  `/roulette — рулетка\n` +
+  `/litak — ✈️ Літачок (/litak 1000 2 — забрати самому на ×2)\n` +
+  `/race — 🐗 перегони кабанів, великий заїзд щодня о ${EVENING}\n` +
+  `/hall — 🏛 3D-зал групи\n\n` +
+  `<b>Гроші</b>\n` +
+  `/bonus — щодня ${fmt(config.dailyBonus)} ₴ + ${config.dailyFreeSpins} фріспінів\n` +
+  `/fs — фріспін (/fs 10 — десять в одному, /fs все — усі одразу)\n` +
+  `/top — лідери групи\n\n` +
+  `💎 ${JACKPOT_RATE * 100}% кожної ставки йде в джекпот: щодня о ${DRAW_TIME} його забирає випадковий гравець.`;
 
 export function createBot() {
   const bot = new Bot(config.botToken);
@@ -187,6 +200,7 @@ export function createBot() {
   const roulette = rouletteSync(bot);
   const crash = crashSync(bot);
   const races = raceSync(bot);
+  syncMenu(bot).catch((e) => console.error("menu not updated:", e instanceof Error ? e.message : String(e)));
 
   // A late or duplicate button answer must never abort the game logic that follows it.
   bot.api.config.use(async (prev, method, payload, signal) => {
@@ -374,9 +388,6 @@ export function createBot() {
     await postHall(bot, ctx.chat.id, ctx.message?.message_id);
   });
 
-  // ---------- 🔮 bets on real events ----------
-  bot.command(["prognoz", "predict", "pm"], (ctx) => postPredict(bot, ctx.chat.id, ctx.message?.message_id));
-
   // ---------- roulette ----------
   async function openRoulette(ctx: Context) {
     const res = await roulette.open(ctx.chat!.id, ctx.from!.id, ctx.message?.message_id);
@@ -525,97 +536,6 @@ export function createBot() {
   bot.callbackQuery("rc:new", async (ctx) => {
     await ctx.answerCallbackQuery();
     await openRace(ctx);
-  });
-
-  // ---------- 🏎 car races ----------
-  bot.command(["drive", "gonky", "zherst"], async (ctx) => {
-    if (ctx.chat.type === "private") return ctx.reply("Гараж відчиняється з групи: напиши там /drive 🙂");
-    const v = await renderDrive(ctx.chat.id);
-    await ctx.reply(v.text, { parse_mode: "HTML", reply_markup: v.keyboard });
-  });
-
-  // ---------- daily group jackpot ----------
-  bot.command(["jackpot", "jp"], async (ctx) => {
-    if (ctx.chat.type === "private") return ctx.reply("Джекпот є в кожної групи: напиши /jackpot у групі з ботом 🙂");
-    const s = await jackpotStatus(ctx.chat.id);
-    await ctx.reply(renderJackpot(s!), { parse_mode: "HTML" });
-  });
-
-  // ---------- duels ----------
-  bot.command("duel", async (ctx) => {
-    const bet = parseBet(ctx.match);
-    if (!bet || bet < duel.DUEL_MIN) {
-      return ctx.reply(`Вкажи ставку від ${uah(duel.DUEL_MIN)}: /duel 5000\nВідповіддю на повідомлення друга — виклик саме йому, без відповіді — будь-кому.`);
-    }
-    const r = ctx.message?.reply_to_message;
-    const target = r?.from && !r.from.is_bot && r.from.id !== ctx.from!.id ? { id: r.from.id, name: r.from.first_name } : null;
-    if (target) await upsertPlayer(r!.from!, ctx.chat.id);
-    const res = await duel.createDuel(ctx.chat.id, actor(ctx), bet, target);
-    if (!res.ok) {
-      return ctx.reply(`😢 ${nameOf(ctx)}, недостатньо коштів для ставки ${uah(bet)}. Ще не брав депозит? /deposit`, { parse_mode: "HTML" });
-    }
-    const d = res.duel;
-    const who = target ? `<b>${esc(target.name)}</b>` : "будь-кого з групи";
-    const kb = new InlineKeyboard().text("⚔️ Прийняти", `duel:acc:${d.id}`).text(target ? "❌ Відхилити" : "❌ Скасувати", `duel:no:${d.id}`);
-    const msg = await ctx.reply(
-      `⚔️ <b>Дуель на ${uah(bet)}</b>\n${nameOf(ctx)} викликає ${who}!\n\nОбидва кидають 🎲, у кого більше — забирає <b>${uah(bet * 2)}</b>.\nВиклик діє ${duel.DUEL_EXPIRE_MIN} хв.`,
-      { parse_mode: "HTML", reply_markup: kb },
-    );
-    await duel.setDuelMessage(d.id, msg.message_id);
-  });
-
-  bot.callbackQuery(/^duel:no:(\d+)$/, async (ctx) => {
-    const r = await duel.cancelDuel(Number(ctx.match[1]), actor(ctx));
-    await ctx.answerCallbackQuery({ text: r.alert });
-    if (r.duel) {
-      await ignoreNotModified(ctx.editMessageText(
-        `⚔️ Дуель на ${uah(r.duel.bet)} від ${esc(r.duel.challenger_name)} — ${r.alert.toLowerCase()}.`,
-        { parse_mode: "HTML" },
-      ));
-    }
-  });
-
-  bot.callbackQuery(/^duel:acc:(\d+)$/, async (ctx) => {
-    const r = await duel.acceptDuel(Number(ctx.match[1]), actor(ctx));
-    if (!r.ok) {
-      await ctx.answerCallbackQuery({ text: r.alert, show_alert: true });
-      if (r.duel) await ignoreNotModified(ctx.editMessageText(`⚔️ Дуель від ${esc(r.duel.challenger_name)} прострочена.`));
-      return;
-    }
-    await ctx.answerCallbackQuery({ text: "Поїхали! 🎲" });
-    const d = r.duel;
-    const a = esc(d.challenger_name), b = esc(d.opponent_name!);
-    await ignoreNotModified(ctx.editMessageText(
-      `⚔️ <b>${a}</b> vs <b>${b}</b> на ${uah(d.bet)}\nПерший кубик — ${a}, другий — ${b} 👇`,
-      { parse_mode: "HTML" },
-    ));
-    const rolls: [number, number][] = [];
-    let winner: number | null = null;
-    try {
-      for (let round = 0; round < 3 && winner === null; round++) {
-        if (round > 0) await ctx.reply("🤝 Нічия! Перекидаємо…");
-        const x = (await ctx.replyWithDice("🎲")).dice.value;
-        const y = (await ctx.replyWithDice("🎲")).dice.value;
-        rolls.push([x, y]);
-        await sleep(3500); // let both dice finish rolling
-        if (x !== y) winner = x > y ? d.challenger_id : d.opponent_id!;
-      }
-    } catch (e) {
-      await duel.settleDuel(d, null, { rolls, error: true }); // refund both if Telegram failed mid-duel
-      throw e;
-    }
-    await duel.settleDuel(d, winner, rolls);
-    const [x, y] = rolls[rolls.length - 1];
-    if (winner === null) {
-      await ctx.reply(`🤝 Три нічиї поспіль! Ставки повернуто обом.`);
-    } else {
-      const w = winner === d.challenger_id ? a : b;
-      const l = winner === d.challenger_id ? b : a;
-      await ctx.reply(
-        `🏆 <b>${w}</b> перемагає ${l} (${x} : ${y}) і забирає <b>${uah(d.bet * 2)}</b>!\nРеванш? /duel ${d.bet}`,
-        { parse_mode: "HTML" },
-      );
-    }
   });
 
   bot.catch((err) => console.error("Bot error:", err.error));
