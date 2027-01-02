@@ -4,7 +4,6 @@ import { webhookSecret } from "./config.ts";
 import { miniApp } from "./miniapp.ts";
 import { pokerApp } from "./pokerapp.ts";
 import { drawDue } from "./jackpot.ts";
-import { predictSettle } from "./predictgame.ts";
 import { raceSync } from "./racegame.ts";
 import { avatarResponse, isAvatarPath } from "./hall.ts";
 
@@ -37,16 +36,6 @@ Deno.serve(async (req) => {
       return new Response(`drawn ${await drawDue(bot)}`);
     } catch (err) {
       console.error("jackpot tick failed:", err instanceof Error ? err.message : String(err));
-      return new Response("error", { status: 500 });
-    }
-  }
-  // pg_cron (casino.predict_tick) calls this while there are open bets on real events. No input either;
-  // it reads Polymarket at most once in 10 seconds, however often it is called.
-  if (path.endsWith("/predict-tick")) {
-    try {
-      return new Response(`settled ${await predictSettle(bot)}`);
-    } catch (err) {
-      console.error("predict tick failed:", err instanceof Error ? err.message : String(err));
       return new Response("error", { status: 500 });
     }
   }

@@ -249,7 +249,7 @@ let bangT;
 function bang(title, sub = "") { const b = $("bang"); b.innerHTML = `<b>${esc(title)}</b>${sub ? `<span>${esc(sub)}</span>` : ""}`; b.classList.remove("on"); void b.offsetWidth; b.classList.add("on"); clearTimeout(bangT); bangT = setTimeout(() => b.classList.remove("on"), 3600); }
 function feed(html, cls = "") { const d = document.createElement("div"); d.className = cls; d.innerHTML = html; $("feed").prepend(d); while ($("feed").children.length > 3) $("feed").lastChild.remove(); setTimeout(() => d.classList.add("old"), 6500); setTimeout(() => d.remove(), 7200); }
 
-const GAME = { slots: "🎰", blackjack: "🃏", duel: "🎲", roulette: "🎡", poker: "♠️", race: "🐗", crash: "✈️", predict: "🔮" };
+const GAME = { slots: "🎰", blackjack: "🃏", roulette: "🎡", poker: "♠️", race: "🐗", crash: "✈️" };
 /** A finished game somewhere in the group: at a machine here, in the 2D app or right in the chat. */
 async function onRound(p) {
   const own = p.id === me?.id;
