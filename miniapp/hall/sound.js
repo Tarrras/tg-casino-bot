@@ -84,7 +84,7 @@ export function play(name, vol = 1) {
   else if (name === "door") { tone(784, t, 0.5, { vol: 0.12 * v }); tone(988, t + 0.14, 0.6, { vol: 0.12 * v }); }
   else if (name === "beer") { hiss(t, 0.5, { vol: 0.12 * v, freq: 1800 }); tone(1244, t + 0.45, 0.4, { vol: 0.12 * v }); }
   else if (name === "takeoff") { tone(90, t, 1.6, { vol: 0.2 * v, type: "sawtooth", to: 260, attack: 0.3 }); hiss(t, 1.6, { vol: 0.12 * v, freq: 700 }); }
-  else if (name === "hoof") { hiss(t, 0.07, { vol: 0.16 * v, freq: 170 + Math.random() * 120, q: 0.9 }); tone(74, t, 0.07, { vol: 0.12 * v, to: 46 }); }
+  else if (name === "hoof") { hiss(t, 0.06, { vol: 0.14 * v, freq: 330 + Math.random() * 90, q: 1 }); tone(190, t, 0.09, { vol: 0.2 * v, to: 62 }); }
   else if (name === "oink") for (let i = 0; i < (Math.random() < 0.4 ? 1 : 2); i++) { const at = t + i * 0.19, f = 150 + Math.random() * 60; tone(f, at, 0.15, { vol: 0.13 * v, type: "sawtooth", to: f * 1.7, attack: 0.02 }); hiss(at, 0.15, { vol: 0.2 * v, freq: 850, q: 3 }); }
   else if (name === "squeal") { tone(620, t, 0.42, { vol: 0.1 * v, type: "sawtooth", to: 1250, attack: 0.03 }); hiss(t, 0.35, { vol: 0.12 * v, freq: 2300, q: 4 }); }
   else if (name === "hic") { tone(330, t, 0.08, { vol: 0.16 * v, type: "triangle", to: 720 }); }
@@ -115,7 +115,7 @@ function band() {
   setInterval(loop, 200);
 }
 
-// ---- the races: a village polka, and a crowd that gets louder ----
+// ---- the races: a village polka and hooves. No crowd made of noise: it sounds like a broken radio ----
 const POLKA = [[43, [59, 62, 67]], [43, [59, 62, 67]], [38, [57, 60, 66]], [43, [59, 62, 67]], [36, [60, 64, 67]], [43, [59, 62, 67]], [38, [57, 60, 66]], [43, [59, 62, 67]]]; // G G D7 G C G D7 G
 const TUNE = [74, 71, 74, 79, 78, 76, 74, 71, 72, 74, 72, 69, 71, 74, 67, null, 76, 79, 76, 72, 74, 79, 74, 71, 69, 72, 78, 76, 79, null, 79, null];
 function polka() {
@@ -132,13 +132,10 @@ function polka() {
     }
   }, 200);
 }
-let roar = null;
-/** The crowd: 0 is a murmur, 1 is the finish. */
-export function crowd(level) {
-  if (!ctx) return;
-  if (!roar) {
-    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noise; s.loop = true; f.type = "bandpass"; f.frequency.value = 600; f.Q.value = 0.5; g.gain.value = 0;
-    s.connect(f).connect(g).connect(fx); s.start(); roar = { f, g };
-  }
-  const t = ctx.currentTime; roar.g.gain.setTargetAtTime(0.03 + level * 0.34, t, 0.5); roar.f.frequency.setTargetAtTime(480 + level * 700 + Math.random() * 90, t, 0.4);
+let stride = 0, step = 0;
+/** Hooves of the leader, called every frame of a race: three beats and a pause, like a real gallop. speed in m/s. */
+export function gallop(dt, speed) {
+  if (speed < 3) return;
+  stride += dt * (0.9 + speed * 0.15); const f = stride % 1, n = Math.floor(stride) * 3 + (f < 0.2 ? 0 : f < 0.4 ? 1 : 2);
+  if (n !== step) { step = n; play("hoof", [0.7, 0.8, 1][n % 3]); }
 }
